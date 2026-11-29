@@ -1003,6 +1003,92 @@
   display: block;
 }
 
+/* 默认封面照片：电影级 Ken Burns 缓慢呼吸推拉动态效果（0 额外流量） */
+.hero-img-living {
+  transform-origin: center 38%;
+  will-change: transform;
+  animation: heroKenBurns 15s ease-in-out infinite alternate;
+}
+
+@keyframes heroKenBurns {
+  0% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.11) translate3d(-1.6%, -1.2%, 0);
+  }
+  100% {
+    transform: scale(1.06) translate3d(1.6%, 0.8%, 0);
+  }
+}
+
+.hero-living-fx {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hero-living-sheen {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -45%;
+  width: 55%;
+  background: linear-gradient(112deg, transparent 0%, rgba(255, 246, 224, 0.28) 48%, rgba(255, 255, 255, 0.34) 52%, transparent 100%);
+  transform: skewX(-18deg);
+  animation: heroSheenGlide 7.5s ease-in-out infinite;
+}
+
+@keyframes heroSheenGlide {
+  0%, 15% {
+    transform: translate3d(-60%, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+  42% {
+    opacity: 0.9;
+  }
+  72%, 100% {
+    transform: translate3d(320%, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.hero-living-mote {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 248, 220, 0.92) 0%, rgba(245, 208, 128, 0.42) 55%, transparent 100%);
+  box-shadow: 0 0 14rpx rgba(255, 232, 168, 0.65);
+  opacity: 0;
+  animation: heroMoteFloat 6.8s ease-in-out infinite;
+}
+
+.hero-living-mote.m1 { left: 16%; bottom: 18%; width: 14rpx; height: 14rpx; animation-delay: 0s; animation-duration: 7.2s; }
+.hero-living-mote.m2 { left: 42%; bottom: 12%; width: 10rpx; height: 10rpx; animation-delay: 1.8s; animation-duration: 6.4s; }
+.hero-living-mote.m3 { left: 68%; bottom: 24%; width: 16rpx; height: 16rpx; animation-delay: 3.4s; animation-duration: 7.8s; }
+.hero-living-mote.m4 { left: 82%; bottom: 14%; width: 11rpx; height: 11rpx; animation-delay: 5.0s; animation-duration: 6.9s; }
+
+@keyframes heroMoteFloat {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.6);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  70% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(24rpx, -220rpx, 0) scale(1.15);
+    opacity: 0;
+  }
+}
+
 .hero-poster-underlay {
   position: absolute;
   top: 0;

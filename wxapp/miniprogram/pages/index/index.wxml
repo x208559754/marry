@@ -356,11 +356,19 @@
         ></image>
         <image
           wx:if="{{!coverIsVideo}}"
-          class="hero-img"
+          class="hero-img hero-img-living"
           src="{{coverImage}}"
           mode="aspectFill"
           lazy-load="{{true}}"
         ></image>
+        <!-- 默认电影感动态光影层（0 额外流量：缓慢呼吸推拉 + 暖金丝缎扫光 + 微浮光斑） -->
+        <view class="hero-living-fx" wx:if="{{!coverIsVideo}}">
+          <view class="hero-living-sheen"></view>
+          <view class="hero-living-mote m1"></view>
+          <view class="hero-living-mote m2"></view>
+          <view class="hero-living-mote m3"></view>
+          <view class="hero-living-mote m4"></view>
+        </view>
         <view class="hero-photo-overlay">
           <text class="hero-photo-title">{{config.invitationTitle || '良缘永结 · 匹配同称'}}</text>
         </view>
