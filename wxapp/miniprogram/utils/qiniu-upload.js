@@ -57,8 +57,9 @@ function getVideoMeta(filePath) {
 
 // 仅在真机且视频仍超出套餐上限时才触发二次压缩（选视频时 wx.chooseMedia 的 compressed 模式已做安全硬件压缩；
 // 避免开发者工具及 iOS/Android 重复调用 wx.compressVideo 导致黑屏）
-function prepareVideoForUpload(filePath, maxBytes, notifyStage) {
-  return getFileSizeBytes(filePath).then(function (origBytes) {
+function prepareVideoForUpload(filePath, maxBytes, notifyStage, knownSizeBytes) {
+  return getFileSizeBytes(filePath).then(function (fsBytes) {
+    var origBytes = fsBytes || Number(knownSizeBytes) || 0;
     var platform = getPlatform();
     var withinLimit = origBytes > 0 && maxBytes > 0 && origBytes <= maxBytes;
     if (withinLimit || platform === 'devtools' || typeof wx.compressVideo !== 'function') {
@@ -77,7 +78,7 @@ function prepareVideoForUpload(filePath, maxBytes, notifyStage) {
           Promise.all([getFileSizeBytes(outPath), getVideoMeta(outPath)]).then(function (arr) {
             var outBytes = arr[0] || (Number(res.size) > 0 ? Math.round(Number(res.size) * 1024) : 0);
             var meta = arr[1];
-            // 校验视频轨宽高和时长，防止编码异常产生黑屏视频
+            // 校验视频轨宽高和时长，防止编码异常产生黑屏视频；异常则弃用压缩结果（若原片仍超限则直接拦截不让上传）
             var videoTrackBroken = meta && (!(Number(meta.width) > 0) || !(Number(meta.height) > 0) || !(Number(meta.duration) > 0));
             if (videoTrackBroken || (origBytes > 0 && outBytes > 0 && outBytes >= origBytes)) {
               resolve({ filePath: filePath, sizeBytes: origBytes, compressed: false });
@@ -127,11 +128,11 @@ function uploadVideo(filePath, title, onProgress, opts) {
       if (durSec > 0 && maxSec > 0 && durSec > maxSec + 0.6) {
         throw new Error('视频时长为 ' + Math.round(durSec) + ' 秒，超出当前套餐上限（' + maxSec + ' 秒），请裁剪后再上传');
       }
-      return prepareVideoForUpload(filePath, maxBytes, notifyStage);
+      return prepareVideoForUpload(filePath, maxBytes, notifyStage, opts.sizeBytes);
     }).then(function (prepared) {
       if (prepared.sizeBytes > 0 && prepared.sizeBytes > maxBytes) {
         var actualMb = (prepared.sizeBytes / (1024 * 1024)).toFixed(1);
-        throw new Error('视频大小为 ' + actualMb + 'MB，超出当前套餐上限（' + maxMb + 'MB），请缩短视频时长后重试');
+        throw new Error('视频大小为 ' + actualMb + 'MB，超出当前套餐上限（' + maxMb + 'MB），无法上传，请裁剪后再试');
       }
       notifyStage('uploading');
       return new Promise(function (resolve, reject) {
@@ -201,8 +202,9 @@ function compressImageOnce(filePath, quality, compressedWidth) {
 }
 
 // 图片超限时按画质阶梯自动压缩，尽可能保留清晰度并压到套餐单图上限以内
-function compressImageToLimit(filePath, maxBytes) {
-  return getFileSizeBytes(filePath).then(function (origBytes) {
+function compressImageToLimit(filePath, maxBytes, knownSizeBytes) {
+  return getFileSizeBytes(filePath).then(function (fsBytes) {
+    var origBytes = fsBytes || Number(knownSizeBytes) || 0;
     if (!maxBytes || (origBytes > 0 && origBytes <= maxBytes)) {
       return { filePath: filePath, sizeBytes: origBytes, compressed: false };
     }
@@ -241,9 +243,9 @@ function uploadImageWithLimit(filePath, title, opts) {
   opts = opts || {};
   var maxKb = Number(opts.maxImageKb) || 0;
   var maxBytes = maxKb > 0 ? maxKb * 1024 : 0;
-  return compressImageToLimit(filePath, maxBytes).then(function (prepared) {
+  return compressImageToLimit(filePath, maxBytes, opts.sizeBytes).then(function (prepared) {
     if (maxBytes > 0 && prepared.sizeBytes > 0 && prepared.sizeBytes > maxBytes) {
-      var err = new Error('图片大小为 ' + formatBytesLabel(prepared.sizeBytes) + '，超出当前套餐单图上限（' + formatKbLabel(maxKb) + '）');
+      var err = new Error('图片大小为 ' + formatBytesLabel(prepared.sizeBytes) + '，超出当前套餐单图上限（' + formatKbLabel(maxKb) + '），无法上传');
       if (opts.canUpgrade) err.needUpgrade = true;
       throw err;
     }
@@ -255,12 +257,13 @@ function uploadImageWithLimit(filePath, title, opts) {
 function uploadChosenFile(file, title, onProgress, opts) {
   opts = opts || {};
   if (!file || !file.tempFilePath) return Promise.reject(new Error('请选择要上传的文件'));
+  var nextOpts = Object.assign({}, opts);
+  if (file.size != null && !nextOpts.sizeBytes) nextOpts.sizeBytes = file.size;
   if (media.isVideoFile(file)) {
-    var vidOpts = Object.assign({}, opts);
-    if (file.duration != null && !vidOpts.duration) vidOpts.duration = file.duration;
-    return uploadVideo(file.tempFilePath, title, onProgress, vidOpts);
+    if (file.duration != null && !nextOpts.duration) nextOpts.duration = file.duration;
+    return uploadVideo(file.tempFilePath, title, onProgress, nextOpts);
   }
-  return uploadImageWithLimit(file.tempFilePath, title, opts);
+  return uploadImageWithLimit(file.tempFilePath, title, nextOpts);
 }
 
 function uploadAudio(filePath, title, onProgress, filename) {

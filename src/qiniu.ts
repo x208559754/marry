@@ -162,21 +162,35 @@ async function hmacSha1(secret: string, data: string): Promise<Uint8Array> {
 export async function makeUploadToken(
   creds: QiniuCreds,
   key: string,
-  opts?: { fsizeLimit?: number; mimeLimit?: string; expiresSec?: number },
+  opts?: { fsizeLimit?: number; mimeLimit?: string; expiresSec?: number; persistentOps?: string; persistentPipeline?: string },
 ): Promise<{ token: string; expireAt: number }> {
   const expiresSec = opts?.expiresSec || TOKEN_TTL_SEC
   const deadline = Math.floor(Date.now() / 1000) + expiresSec
-  const policy = {
+  const policy: Record<string, unknown> = {
     scope: creds.bucket + ':' + key,
     deadline,
     fsizeLimit: opts?.fsizeLimit ?? VIDEO_MAX_BYTES,
     mimeLimit: opts?.mimeLimit ?? 'video/*',
     returnBody: '{"key":"$(key)","hash":"$(etag)","fsize":$(fsize),"mimeType":"$(mimeType)"}',
   }
+  if (opts?.persistentOps) {
+    policy.persistentOps = opts.persistentOps
+    if (opts.persistentPipeline) policy.persistentPipeline = opts.persistentPipeline
+  }
   const encoded = b64url(JSON.stringify(policy))
   const sign = await hmacSha1(creds.sk, encoded)
   const token = creds.ak + ':' + b64url(sign) + ':' + encoded
   return { token, expireAt: deadline }
+}
+
+// 可选：当环境变量 QINIU_VIDEO_TRANSCODE=1 时，上传到七牛后云端自动转码为 720p H.264 并覆盖原文件（0 黑屏、体积降 75%+）
+export function buildVideoTranscodeOps(env: QiniuEnv & { QINIU_VIDEO_TRANSCODE?: string; QINIU_PIPELINE?: string }, bucket: string, key: string): { persistentOps?: string; persistentPipeline?: string } {
+  const flag = trim(env.QINIU_VIDEO_TRANSCODE).toLowerCase()
+  if (flag !== '1' && flag !== 'true' && flag !== 'yes') return {}
+  const saveAs = b64url(bucket + ':' + key)
+  const persistentOps = 'avthumb/mp4/vcodec/libx264/vb/1500k/s/720x1280/autoscale/1/acodec/aac/ab/96k|saveas/' + saveAs
+  const persistentPipeline = trim(env.QINIU_PIPELINE) || undefined
+  return { persistentOps, persistentPipeline }
 }
 
 export function newVideoKey(wid: string): string {

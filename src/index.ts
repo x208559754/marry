@@ -36,6 +36,7 @@ import {
   publicObjectUrl,
   videoThumbUrl,
   deleteQiniuObject,
+  buildVideoTranscodeOps,
   DEFAULT_VIDEO_MAX_MB,
   MAX_VIDEO_MB,
   DEFAULT_VIDEO_MAX_SEC,
@@ -460,7 +461,8 @@ app.post('/api/videos/token', requireAdmin, async (c) => {
   const maxMb = Math.min(MAX_VIDEO_MB, Math.max(1, wp.ent.videoMaxMb || DEFAULT_VIDEO_MAX_MB))
   const maxSec = Math.min(MAX_VIDEO_SEC, Math.max(1, wp.ent.videoMaxSec || DEFAULT_VIDEO_MAX_SEC))
   const maxBytes = maxMb * 1024 * 1024
-  const minted = await makeUploadToken(creds, key, { fsizeLimit: maxBytes })
+  const transcodeOps = buildVideoTranscodeOps(c.env as any, creds.bucket, key)
+  const minted = await makeUploadToken(creds, key, { fsizeLimit: maxBytes, ...transcodeOps })
   return c.json({
     token: minted.token,
     key,

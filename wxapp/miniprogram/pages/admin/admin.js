@@ -1664,6 +1664,7 @@ Page({
             that.setData({ uploadProgress: pct });
           }, {
             duration: file.duration,
+            sizeBytes: file.size,
             onStage: function (stage) {
               that.setData({
                 videoUploadStage: '视频上传中',
