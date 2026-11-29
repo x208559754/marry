@@ -372,14 +372,86 @@ App({
     });
   },
 
-  // 获取已预下载到本地的视频路径（命中后 <video> 可瞬时秒播）
-  getPreloadedVideo: function (url) {
-    if (!url) return '';
-    var cache = this.globalData.videoLocalCache || {};
-    return cache[url] || '';
+  // 读取本地持久化视频缓存索引（url -> savedFilePath，最多保留最近 3 个）
+  _readVideoDiskCache: function () {
+    try {
+      var list = wx.getStorageSync('wx_wedding_video_cache_v1');
+      return Array.isArray(list) ? list : [];
+    } catch (e) {
+      return [];
+    }
   },
 
-  // 后台预下载首页视频与首帧封面图（去重并发请求，下载失败静默降级为在线流播）
+  _writeVideoDiskCache: function (list) {
+    try {
+      wx.setStorageSync('wx_wedding_video_cache_v1', list);
+    } catch (e) {}
+  },
+
+  _fileExistsSync: function (filePath) {
+    if (!filePath) return false;
+    try {
+      if (typeof wx.getFileSystemManager === 'function') {
+        wx.getFileSystemManager().accessSync(filePath);
+        return true;
+      }
+    } catch (e) {
+      return false;
+    }
+    return true;
+  },
+
+  _persistCoverVideo: function (url, tempFilePath) {
+    var that = this;
+    var cache = this.globalData.videoLocalCache || (this.globalData.videoLocalCache = {});
+    if (!url || !tempFilePath || typeof wx.getFileSystemManager !== 'function') return;
+    try {
+      var fs = wx.getFileSystemManager();
+      fs.saveFile({
+        tempFilePath: tempFilePath,
+        success: function (res) {
+          var savedPath = res && res.savedFilePath;
+          if (!savedPath) return;
+          cache[url] = savedPath;
+          var list = that._readVideoDiskCache().filter(function (it) { return it && it.url !== url; });
+          list.unshift({ url: url, path: savedPath, at: Date.now() });
+          while (list.length > 3) {
+            var removed = list.pop();
+            if (removed && removed.path && removed.path !== savedPath) {
+              try { fs.removeSavedFile({ filePath: removed.path, fail: function () {} }); } catch (e) {}
+            }
+          }
+          that._writeVideoDiskCache(list);
+        },
+        fail: function () {}
+      });
+    } catch (e) {}
+  },
+
+  // 获取已预下载到本地的视频路径（先查内存再查手机持久化磁盘缓存，二次打开 0 流量秒播）
+  getPreloadedVideo: function (url) {
+    if (!url) return '';
+    var cache = this.globalData.videoLocalCache || (this.globalData.videoLocalCache = {});
+    if (cache[url]) {
+      if (this._fileExistsSync(cache[url])) return cache[url];
+      delete cache[url];
+    }
+    var disk = this._readVideoDiskCache();
+    for (var i = 0; i < disk.length; i++) {
+      if (disk[i] && disk[i].url === url && disk[i].path) {
+        if (this._fileExistsSync(disk[i].path)) {
+          cache[url] = disk[i].path;
+          return disk[i].path;
+        }
+        disk.splice(i, 1);
+        this._writeVideoDiskCache(disk);
+        break;
+      }
+    }
+    return '';
+  },
+
+  // 后台预下载首页视频与首帧封面图并持久化到手机本地（去重并发请求，下载失败静默降级为在线流播）
   preloadCoverVideo: function (url, posterUrl, cb) {
     var that = this;
     var u = String(url || '').trim();
@@ -390,11 +462,12 @@ App({
     if (posterUrl && /^https?:\/\//i.test(posterUrl) && typeof wx.getImageInfo === 'function') {
       wx.getImageInfo({ src: posterUrl, success: function () {}, fail: function () {} });
     }
-    var cache = this.globalData.videoLocalCache || (this.globalData.videoLocalCache = {});
-    if (cache[u]) {
-      if (typeof cb === 'function') cb(cache[u]);
+    var existing = this.getPreloadedVideo(u);
+    if (existing) {
+      if (typeof cb === 'function') cb(existing);
       return;
     }
+    var cache = this.globalData.videoLocalCache || (this.globalData.videoLocalCache = {});
     var waiters = this._videoPreloadWaiters || (this._videoPreloadWaiters = {});
     if (waiters[u]) {
       if (typeof cb === 'function') waiters[u].push(cb);
@@ -419,6 +492,7 @@ App({
           cache[u] = res.tempFilePath;
           console.log('[预下载] 首页封面视频已就绪');
           finish(res.tempFilePath);
+          that._persistCoverVideo(u, res.tempFilePath);
         } else {
           finish('');
         }

@@ -38,6 +38,8 @@ import {
   deleteQiniuObject,
   DEFAULT_VIDEO_MAX_MB,
   MAX_VIDEO_MB,
+  DEFAULT_VIDEO_MAX_SEC,
+  MAX_VIDEO_SEC,
 } from './qiniu'
 import { mediaKindOf } from './media-kind'
 
@@ -456,6 +458,7 @@ app.post('/api/videos/token', requireAdmin, async (c) => {
   const key = newVideoKey(wid)
   const domain = await getQiniuDomain(c.env.DB, c.env)
   const maxMb = Math.min(MAX_VIDEO_MB, Math.max(1, wp.ent.videoMaxMb || DEFAULT_VIDEO_MAX_MB))
+  const maxSec = Math.min(MAX_VIDEO_SEC, Math.max(1, wp.ent.videoMaxSec || DEFAULT_VIDEO_MAX_SEC))
   const maxBytes = maxMb * 1024 * 1024
   const minted = await makeUploadToken(creds, key, { fsizeLimit: maxBytes })
   return c.json({
@@ -467,6 +470,7 @@ app.post('/api/videos/token', requireAdmin, async (c) => {
     expireAt: minted.expireAt,
     maxBytes,
     maxMb,
+    maxSec,
   })
 })
 

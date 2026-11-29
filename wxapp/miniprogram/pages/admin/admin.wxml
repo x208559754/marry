@@ -206,9 +206,13 @@
             <input class="sp-input" type="number" value="{{superOvForm.videoMaxMb}}" bindinput="onSuperOvInput" data-field="videoMaxMb" />
           </view>
           <view class="sp-field">
-            <text class="sp-label">专属角标（如 尊享）</text>
-            <input class="sp-input" maxlength="6" placeholder="留空不显示" value="{{superOvForm.badge}}" bindinput="onSuperOvInput" data-field="badge" />
+            <text class="sp-label">视频时长上限（秒，1–60）</text>
+            <input class="sp-input" type="number" value="{{superOvForm.videoMaxSec}}" bindinput="onSuperOvInput" data-field="videoMaxSec" />
           </view>
+        </view>
+        <view class="sp-field">
+          <text class="sp-label">专属角标（如 尊享，留空不显示）</text>
+          <input class="sp-input" maxlength="6" placeholder="留空不显示" value="{{superOvForm.badge}}" bindinput="onSuperOvInput" data-field="badge" />
         </view>
         <view class="sp-pair">
           <view class="sp-field">
@@ -280,7 +284,7 @@
         <view class="sp-pc-limits">
           <text class="sp-lim">相册最多 {{item.ent.photos}} 张</text>
           <text class="sp-lim">单图最高 {{item.photoMaxText}}</text>
-          <text class="sp-lim" wx:if="{{item.code !== 'free'}}">单视频最高 {{item.ent.videoMaxMb || 100}}MB</text>
+          <text class="sp-lim" wx:if="{{item.code !== 'free'}}">单视频最高 {{item.ent.videoMaxMb || 50}}MB / {{item.ent.videoMaxSec || 5}}秒</text>
           <text class="sp-lim">抽奖奖项 {{item.ent.lotteryPrizes ? (item.ent.lotteryPrizes + ' 个') : '不限'}}</text>
           <text class="sp-lim">抽奖人数 {{item.ent.lotteryParticipants ? (item.ent.lotteryParticipants + ' 人') : '不限'}}</text>
           <text class="sp-lim">主题 {{item.ent.lotteryThemes.length}} 套</text>
@@ -432,7 +436,7 @@
         <text class="ug-title">{{canUploadVideo ? '上传照片和视频' : '上传照片'}}</text>
         <text class="ug-desc" wx:if="{{planLoaded && !canUploadVideo}}">当前套餐仅支持上传图片。</text>
         <text class="ug-desc" wx:if="{{albumPhotoLimit}}">相册 {{photosList.length}} / {{albumPhotoLimit}} 张 · 单图最高 {{photoMaxText}}</text>
-        <text class="ug-desc" wx:if="{{canUploadVideo}}">单个视频最高 {{videoMaxMb}}MB</text>
+        <text class="ug-desc" wx:if="{{canUploadVideo}}">单个视频最高 {{videoMaxMb}}MB · 最长 {{videoMaxSec}} 秒</text>
 
         <button class="btn-primary ug-btn" bindtap="chooseAndUploadPhoto" loading="{{uploading}}" disabled="{{movingPhoto || photoDragId}}">
           {{canUploadVideo ? '选取并上传照片或视频' : '选取并上传照片'}}
@@ -1077,9 +1081,13 @@
             <input class="mf-input" type="number" value="{{planEditForm.videoMaxMb}}" bindinput="onPlanEditInput" data-field="videoMaxMb" />
           </view>
           <view class="modal-form-item" style="flex:1;margin-left:12rpx;">
-            <text class="mf-label">有效天数（0=永久）</text>
-            <input class="mf-input" type="number" value="{{planEditForm.days}}" bindinput="onPlanEditInput" data-field="days" />
+            <text class="mf-label">视频时长（秒，1–60）</text>
+            <input class="mf-input" type="number" value="{{planEditForm.videoMaxSec}}" bindinput="onPlanEditInput" data-field="videoMaxSec" />
           </view>
+        </view>
+        <view class="modal-form-item" wx:if="{{planEditForm.code !== 'free'}}">
+          <text class="mf-label">有效天数（0=永久）</text>
+          <input class="mf-input" type="number" value="{{planEditForm.days}}" bindinput="onPlanEditInput" data-field="days" />
         </view>
         <view class="modal-form-row">
           <view class="modal-form-item" style="flex:1;margin-right:12rpx;">

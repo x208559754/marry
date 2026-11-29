@@ -2,7 +2,8 @@
 const api = require('./api.js');
 const media = require('./media.js');
 
-var DEFAULT_VIDEO_MAX_MB = 100;
+var DEFAULT_VIDEO_MAX_MB = 50;
+var DEFAULT_VIDEO_MAX_SEC = 5;
 
 function getFileSizeBytes(filePath) {
   return new Promise(function (resolve) {
@@ -114,7 +115,20 @@ function uploadVideo(filePath, title, onProgress, opts) {
     }
     var maxBytes = Number(t.maxBytes) || (DEFAULT_VIDEO_MAX_MB * 1024 * 1024);
     var maxMb = Number(t.maxMb) || Math.max(1, Math.round(maxBytes / (1024 * 1024)));
-    return prepareVideoForUpload(filePath, maxBytes, notifyStage).then(function (prepared) {
+    var maxSec = Number(t.maxSec) || DEFAULT_VIDEO_MAX_SEC;
+    var checkDuration = function () {
+      var knownDur = Number(opts.duration) || 0;
+      if (knownDur > 0) return Promise.resolve(knownDur);
+      return getVideoMeta(filePath).then(function (meta) {
+        return Number(meta && meta.duration) || 0;
+      });
+    };
+    return checkDuration().then(function (durSec) {
+      if (durSec > 0 && maxSec > 0 && durSec > maxSec + 0.6) {
+        throw new Error('视频时长为 ' + Math.round(durSec) + ' 秒，超出当前套餐上限（' + maxSec + ' 秒），请裁剪后再上传');
+      }
+      return prepareVideoForUpload(filePath, maxBytes, notifyStage);
+    }).then(function (prepared) {
       if (prepared.sizeBytes > 0 && prepared.sizeBytes > maxBytes) {
         var actualMb = (prepared.sizeBytes / (1024 * 1024)).toFixed(1);
         throw new Error('视频大小为 ' + actualMb + 'MB，超出当前套餐上限（' + maxMb + 'MB），请缩短视频时长后重试');
@@ -242,7 +256,9 @@ function uploadChosenFile(file, title, onProgress, opts) {
   opts = opts || {};
   if (!file || !file.tempFilePath) return Promise.reject(new Error('请选择要上传的文件'));
   if (media.isVideoFile(file)) {
-    return uploadVideo(file.tempFilePath, title, onProgress, opts);
+    var vidOpts = Object.assign({}, opts);
+    if (file.duration != null && !vidOpts.duration) vidOpts.duration = file.duration;
+    return uploadVideo(file.tempFilePath, title, onProgress, vidOpts);
   }
   return uploadImageWithLimit(file.tempFilePath, title, opts);
 }

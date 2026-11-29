@@ -107,7 +107,7 @@ Page({
     superEntData: null,
     superHasOverrides: false,
     superPlanForm: { plan: 'free', expiresAt: '', note: '' },
-    superOvForm: { photos: '4', photoMaxKb: '500', videoMaxMb: '100', lotteryPrizes: '1', lotteryParticipants: '30', badge: '', effect: 'none', watermark: true, opening: false },
+    superOvForm: { photos: '4', photoMaxKb: '500', videoMaxMb: '50', videoMaxSec: '5', lotteryPrizes: '1', lotteryParticipants: '30', badge: '', effect: 'none', watermark: true, opening: false },
     superThemeOptions: [],
     superEffectOptions: [
       { key: 'none', name: '基础' },
@@ -173,7 +173,8 @@ Page({
     videoUploadStage: '',
     photoMaxKb: 500,
     photoMaxText: '500KB',
-    videoMaxMb: 100,
+    videoMaxMb: 50,
+    videoMaxSec: 5,
     savingConfig: false,
     stats: {
       totalAttendees: 0,
@@ -490,7 +491,8 @@ Page({
         superOvForm: {
           photos: String(ent.photos != null ? ent.photos : 4),
           photoMaxKb: String(ent.photoMaxKb != null ? ent.photoMaxKb : 500),
-          videoMaxMb: String(ent.videoMaxMb != null ? ent.videoMaxMb : 100),
+          videoMaxMb: String(ent.videoMaxMb != null ? ent.videoMaxMb : 50),
+          videoMaxSec: String(ent.videoMaxSec != null ? ent.videoMaxSec : 5),
           lotteryPrizes: String(ent.lotteryPrizes != null ? ent.lotteryPrizes : 1),
           lotteryParticipants: String(ent.lotteryParticipants != null ? ent.lotteryParticipants : 30),
           badge: ent.badge || '',
@@ -609,7 +611,8 @@ Page({
       overrides: {
         photos: parseInt(f.photos, 10) || 4,
         photoMaxKb: Math.min(15360, Math.max(50, parseInt(f.photoMaxKb, 10) || 500)),
-        videoMaxMb: Math.min(500, Math.max(1, parseInt(f.videoMaxMb, 10) || 100)),
+        videoMaxMb: Math.min(500, Math.max(1, parseInt(f.videoMaxMb, 10) || 50)),
+        videoMaxSec: Math.min(60, Math.max(1, parseInt(f.videoMaxSec, 10) || 5)),
         lotteryPrizes: Math.max(0, parseInt(f.lotteryPrizes, 10) || 0),
         lotteryParticipants: Math.max(0, parseInt(f.lotteryParticipants, 10) || 0),
         lotteryThemes: themes.length ? themes : ['red'],
@@ -685,7 +688,8 @@ Page({
         active: !!plan.active,
         photos: String(ent.photos != null ? ent.photos : 4),
         photoMaxKb: String(ent.photoMaxKb != null ? ent.photoMaxKb : defaultKb),
-        videoMaxMb: String(ent.videoMaxMb != null ? ent.videoMaxMb : 100),
+        videoMaxMb: String(ent.videoMaxMb != null ? ent.videoMaxMb : 50),
+        videoMaxSec: String(ent.videoMaxSec != null ? ent.videoMaxSec : 5),
         lotteryPrizes: String(ent.lotteryPrizes != null ? ent.lotteryPrizes : 1),
         lotteryParticipants: String(ent.lotteryParticipants != null ? ent.lotteryParticipants : 30),
         badge: ent.badge || '',
@@ -755,7 +759,8 @@ Page({
       ent: {
         photos: Math.max(1, parseInt(f.photos, 10) || 4),
         photoMaxKb: Math.min(15360, Math.max(50, parseInt(f.photoMaxKb, 10) || defaultKb)),
-        videoMaxMb: Math.min(500, Math.max(1, parseInt(f.videoMaxMb, 10) || 100)),
+        videoMaxMb: Math.min(500, Math.max(1, parseInt(f.videoMaxMb, 10) || 50)),
+        videoMaxSec: Math.min(60, Math.max(1, parseInt(f.videoMaxSec, 10) || 5)),
         lotteryPrizes: Math.max(0, parseInt(f.lotteryPrizes, 10) || 0),
         lotteryParticipants: Math.max(0, parseInt(f.lotteryParticipants, 10) || 0),
         lotteryThemes: themes.length ? themes : ['red'],
@@ -1179,7 +1184,7 @@ Page({
     const wid = api.getWid() || '';
     if (this._planWid !== wid) {
       this._planWid = wid;
-      this.setData({ planLoaded: false, canUploadVideo: false, albumPhotoLimit: 0, photoMaxKb: 500, photoMaxText: '500KB', videoMaxMb: 100 });
+      this.setData({ planLoaded: false, canUploadVideo: false, albumPhotoLimit: 0, photoMaxKb: 500, photoMaxText: '500KB', videoMaxMb: 50, videoMaxSec: 5 });
     }
     api.getPlan().then(function (d) {
       if ((api.getWid() || '') !== wid || !d) return;
@@ -1202,7 +1207,8 @@ Page({
       const themeCount = (d.themes || []).length || 5;
       const photoMaxKb = Number(ent.photoMaxKb) || (w.premium ? 2048 : 500);
       const photoMaxText = formatKbText(photoMaxKb);
-      const videoMaxMb = Number(ent.videoMaxMb) || 100;
+      const videoMaxMb = Number(ent.videoMaxMb) || 50;
+      const videoMaxSec = Number(ent.videoMaxSec) || 5;
       const expiry = w.expired ? '付费套餐已过期，当前按免费版使用' : (w.expiresAt ? String(w.expiresAt).slice(0, 10) + ' 到期' : (w.premium ? '永久有效' : '基础功能永久免费'));
       that.setData({
         planLoaded: true,
@@ -1217,6 +1223,7 @@ Page({
         photoMaxKb: photoMaxKb,
         photoMaxText: photoMaxText,
         videoMaxMb: videoMaxMb,
+        videoMaxSec: videoMaxSec,
         planMultiple: higher.length > 1,
         planPriceText: price ? ('¥' + (price % 1 ? price.toFixed(2) : price)) : '',
         planUsage: [
@@ -1228,7 +1235,7 @@ Page({
         planThemeName: u.themeName || '中式红金',
         planPerks: [
           { text: '单图上限 ' + photoMaxText, on: true },
-          { text: w.canUploadVideo ? ('视频上传（单视频最高 ' + videoMaxMb + 'MB）') : '视频上传（升级解锁）', on: w.canUploadVideo === true },
+          { text: w.canUploadVideo ? ('短视频（最高 ' + videoMaxMb + 'MB / ' + videoMaxSec + '秒）') : '视频上传（升级解锁）', on: w.canUploadVideo === true },
           { text: allowed.length >= themeCount ? '全部 ' + themeCount + ' 套主题' : '主题 ' + allowed.length + '/' + themeCount + ' 套', on: allowed.length >= themeCount },
           { text: ent.watermark ? '平台标识（升级可去除）' : '已去除平台标识', on: !ent.watermark },
           { text: ent.effect === 'gold' ? '金箔流光特效' : '花瓣纷飞特效', on: ent.effect === 'petals' || ent.effect === 'gold' },
@@ -1465,7 +1472,7 @@ Page({
       mediaType: this.data.canUploadVideo ? ['image', 'video'] : ['image'],
       sourceType: ['album', 'camera'],
       sizeType: ['compressed'],
-      maxDuration: 60,
+      maxDuration: Math.min(60, Math.max(3, this.data.videoMaxSec || 5)),
       success: function (res) {
         const files = (res.tempFiles || []).filter(function (f) { return f && f.tempFilePath; });
         if (!files.length) {
@@ -1477,7 +1484,13 @@ Page({
           wx.showToast({ title: '当前套餐仅支持上传图片', icon: 'none' });
           return;
         }
-        var maxMb = that.data.videoMaxMb || 100;
+        var maxSec = that.data.videoMaxSec || 5;
+        var tooLong = files.filter(function (f) { return media.isVideoFile(f) && Number(f.duration) > maxSec + 0.6; });
+        if (tooLong.length) {
+          wx.showModal({ title: '视频超时', content: '单个视频最长 ' + maxSec + ' 秒（当前 ' + Math.round(Number(tooLong[0].duration)) + ' 秒），请裁剪后再上传', showCancel: false });
+          return;
+        }
+        var maxMb = that.data.videoMaxMb || 50;
         var rawGuardMb = Math.max(maxMb * 5, 500);
         var tooBig = files.filter(function (f) { return media.isVideoFile(f) && Number(f.size) > rawGuardMb * 1024 * 1024; });
         if (tooBig.length) {
@@ -1605,14 +1618,20 @@ Page({
       mediaType: ['video'],
       sourceType: ['album', 'camera'],
       sizeType: ['compressed'],
-      maxDuration: 60,
+      maxDuration: Math.min(60, Math.max(3, this.data.videoMaxSec || 5)),
       success: function (res) {
         const files = (res.tempFiles || []).filter(function (f) { return f && f.tempFilePath; });
         if (!files.length) {
           wx.showToast({ title: '未选取到视频', icon: 'none' });
           return;
         }
-        var maxMb = that.data.videoMaxMb || 100;
+        var maxSec = that.data.videoMaxSec || 5;
+        var tooLong = files.filter(function (f) { return Number(f.duration) > maxSec + 0.6; });
+        if (tooLong.length) {
+          wx.showModal({ title: '视频超时', content: '单个视频最长 ' + maxSec + ' 秒（当前 ' + Math.round(Number(tooLong[0].duration)) + ' 秒），请裁剪后再上传', showCancel: false });
+          return;
+        }
+        var maxMb = that.data.videoMaxMb || 50;
         var rawGuardMb = Math.max(maxMb * 5, 500);
         var tooBig = files.filter(function (f) { return Number(f.size) > rawGuardMb * 1024 * 1024; });
         if (tooBig.length) {
@@ -1644,6 +1663,7 @@ Page({
           qiniuUpload.uploadVideo(file.tempFilePath, '婚礼视频', function (pct) {
             that.setData({ uploadProgress: pct });
           }, {
+            duration: file.duration,
             onStage: function (stage) {
               that.setData({
                 videoUploadStage: '视频上传中',
@@ -1784,7 +1804,7 @@ Page({
       mediaType: this.data.canUploadVideo ? ['image', 'video'] : ['image'],
       sourceType: ['album', 'camera'],
       sizeType: ['compressed'],
-      maxDuration: 60,
+      maxDuration: Math.min(60, Math.max(3, this.data.videoMaxSec || 5)),
       success: function (res) {
         const f = (res.tempFiles || [])[0];
         if (!f || !f.tempFilePath) {
@@ -1796,7 +1816,12 @@ Page({
           wx.showToast({ title: '当前套餐仅支持上传图片', icon: 'none' });
           return;
         }
-        var maxMb = that.data.videoMaxMb || 100;
+        var maxSec = that.data.videoMaxSec || 5;
+        if (isVideo && Number(f.duration) > maxSec + 0.6) {
+          wx.showModal({ title: '视频超时', content: '单个视频最长 ' + maxSec + ' 秒（当前 ' + Math.round(Number(f.duration)) + ' 秒），请裁剪后再上传', showCancel: false });
+          return;
+        }
+        var maxMb = that.data.videoMaxMb || 50;
         var rawGuardMb = Math.max(maxMb * 5, 500);
         if (isVideo && Number(f.size) > rawGuardMb * 1024 * 1024) {
           wx.showModal({ title: '视频过大', content: '单个视频不能超过 ' + maxMb + 'MB，请裁剪后再上传', showCancel: false });
