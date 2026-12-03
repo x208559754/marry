@@ -98,6 +98,10 @@ Page({
     selectedMyWeddingIndex: 0,
     currentMyWeddingDisplay: '',
     superMode: 'wedding',
+    yuqueCookieLoading: false,
+    yuqueCookieSaving: false,
+    yuqueCookieInput: '',
+    yuqueCookieStatus: { configured: false, source: 'none', updatedAt: '', hint: '', loaded: false },
     superUsersLoading: false,
     superUserFilter: 'all',
     superUserQuery: '',
@@ -411,7 +415,64 @@ Page({
     if (mode === 'users') this.loadSuperUsers();
     else if (mode === 'entitlement') this.loadSuperEntitlement();
     else if (mode === 'plans') this.loadSuperPlans();
+    else if (mode === 'yuque') this.loadYuqueCookie();
     else this.loadPlan();
+  },
+
+  loadYuqueCookie: function () {
+    if (!this.data.isSuperAdmin) return;
+    var that = this;
+    this.setData({ yuqueCookieLoading: true });
+    api.getYuqueCookie().then(function (d) {
+      if (!that.data.isSuperAdmin) return;
+      var status = d || {};
+      that.setData({
+        yuqueCookieLoading: false,
+        yuqueCookieStatus: {
+          configured: !!status.configured,
+          source: status.source || 'none',
+          updatedAt: status.updatedAt ? String(status.updatedAt).replace('T', ' ').replace(/\.\d+Z$/, '').replace('Z', '') : '',
+          hint: status.hint || '',
+          loaded: true
+        }
+      });
+    }).catch(function (err) {
+      that.setData({ yuqueCookieLoading: false });
+      wx.showToast({ title: (err && err.message) || '读取语雀状态失败', icon: 'none' });
+    });
+  },
+
+  onYuqueCookieInput: function (e) {
+    this.setData({ yuqueCookieInput: e.detail.value });
+  },
+
+  saveYuqueCookie: function () {
+    if (!this.data.isSuperAdmin || this.data.yuqueCookieSaving) return;
+    var cookie = (this.data.yuqueCookieInput || '').trim();
+    if (!cookie) {
+      wx.showToast({ title: '请先粘贴 Cookie', icon: 'none' });
+      return;
+    }
+    var that = this;
+    this.setData({ yuqueCookieSaving: true });
+    api.saveYuqueCookie(cookie).then(function (d) {
+      var status = d || {};
+      that.setData({
+        yuqueCookieSaving: false,
+        yuqueCookieInput: '',
+        yuqueCookieStatus: {
+          configured: !!status.configured,
+          source: status.source || 'saved',
+          updatedAt: status.updatedAt ? String(status.updatedAt).replace('T', ' ').replace(/\.\d+Z$/, '').replace('Z', '') : '',
+          hint: status.hint || '',
+          loaded: true
+        }
+      });
+      wx.showToast({ title: '已保存，立即生效', icon: 'success' });
+    }).catch(function (err) {
+      that.setData({ yuqueCookieSaving: false });
+      wx.showModal({ title: '未能保存', content: (err && err.message) || '请检查 Cookie 后重试', showCancel: false });
+    });
   },
 
   onSuperUserQueryInput: function (e) {
@@ -1138,6 +1199,8 @@ Page({
       isSuperAdmin: false,
       isWeddingAdmin: false,
       superMode: 'wedding',
+      yuqueCookieInput: '',
+      yuqueCookieStatus: { configured: false, source: 'none', updatedAt: '', hint: '', loaded: false },
       superEntData: null,
       superUsersList: [],
       superPlansList: [],
@@ -1235,7 +1298,7 @@ Page({
         planThemeName: u.themeName || '中式红金',
         planPerks: [
           { text: '单图上限 ' + photoMaxText, on: true },
-          { text: w.canUploadVideo ? ('短视频（最高 ' + videoMaxMb + 'MB / ' + videoMaxSec + '秒）') : '视频上传（升级解锁）', on: w.canUploadVideo === true },
+          { text: w.canUploadVideo ? ('短视频（暂不限制大小 / 最长 ' + videoMaxSec + ' 秒）') : '视频上传（升级解锁）', on: w.canUploadVideo === true },
           { text: allowed.length >= themeCount ? '全部 ' + themeCount + ' 套主题' : '主题 ' + allowed.length + '/' + themeCount + ' 套', on: allowed.length >= themeCount },
           { text: ent.watermark ? '平台标识（升级可去除）' : '已去除平台标识', on: !ent.watermark },
           { text: ent.effect === 'gold' ? '金箔流光特效' : '花瓣纷飞特效', on: ent.effect === 'petals' || ent.effect === 'gold' },
@@ -1471,7 +1534,7 @@ Page({
       count: Math.min(9, remaining),
       mediaType: this.data.canUploadVideo ? ['image', 'video'] : ['image'],
       sourceType: ['album', 'camera'],
-      sizeType: ['compressed'],
+      sizeType: ['original', 'compressed'],
       maxDuration: Math.min(60, Math.max(3, this.data.videoMaxSec || 5)),
       success: function (res) {
         const files = (res.tempFiles || []).filter(function (f) { return f && f.tempFilePath; });
@@ -1488,13 +1551,6 @@ Page({
         var tooLong = files.filter(function (f) { return media.isVideoFile(f) && Number(f.duration) > maxSec + 0.6; });
         if (tooLong.length) {
           wx.showModal({ title: '视频超时', content: '单个视频最长 ' + maxSec + ' 秒（当前 ' + Math.round(Number(tooLong[0].duration)) + ' 秒），请裁剪后再上传', showCancel: false });
-          return;
-        }
-        var maxMb = that.data.videoMaxMb || 50;
-        var rawGuardMb = Math.max(maxMb * 5, 500);
-        var tooBig = files.filter(function (f) { return media.isVideoFile(f) && Number(f.size) > rawGuardMb * 1024 * 1024; });
-        if (tooBig.length) {
-          wx.showModal({ title: '视频过大', content: '单个视频不能超过 ' + maxMb + 'MB，请裁剪后再上传', showCancel: false });
           return;
         }
         that.setData({ uploading: true, uploadingVideo: hasVideo, uploadProgress: 0, videoUploadStage: hasVideo ? '视频上传中' : '' });
@@ -1530,8 +1586,8 @@ Page({
           }, isVid ? {
             onStage: function (stage) {
               that.setData({
-                videoUploadStage: '视频上传中',
-                uploadProgress: stage === 'compressing' ? 0 : that.data.uploadProgress
+                videoUploadStage: stage === 'saving' ? '正在保存视频' : '视频上传中',
+                uploadProgress: stage === 'saving' ? 100 : that.data.uploadProgress
               });
             }
           } : {
@@ -1575,7 +1631,7 @@ Page({
     const id = e.currentTarget.dataset.id;
     wx.showModal({
       title: '删除',
-      content: '确定从相册中删除吗？视频会同时从七牛云移除。',
+      content: '确定从相册中删除吗？语雀文档里的对应视频卡片会一并去掉。',
       success: function (res) {
         if (!res.confirm) return;
         api.deletePhoto(id).then(function () {
@@ -1617,7 +1673,7 @@ Page({
       count: 3,
       mediaType: ['video'],
       sourceType: ['album', 'camera'],
-      sizeType: ['compressed'],
+      sizeType: ['original'],
       maxDuration: Math.min(60, Math.max(3, this.data.videoMaxSec || 5)),
       success: function (res) {
         const files = (res.tempFiles || []).filter(function (f) { return f && f.tempFilePath; });
@@ -1629,13 +1685,6 @@ Page({
         var tooLong = files.filter(function (f) { return Number(f.duration) > maxSec + 0.6; });
         if (tooLong.length) {
           wx.showModal({ title: '视频超时', content: '单个视频最长 ' + maxSec + ' 秒（当前 ' + Math.round(Number(tooLong[0].duration)) + ' 秒），请裁剪后再上传', showCancel: false });
-          return;
-        }
-        var maxMb = that.data.videoMaxMb || 50;
-        var rawGuardMb = Math.max(maxMb * 5, 500);
-        var tooBig = files.filter(function (f) { return Number(f.size) > rawGuardMb * 1024 * 1024; });
-        if (tooBig.length) {
-          wx.showModal({ title: '视频过大', content: '单个视频不能超过 ' + maxMb + 'MB，请裁剪后再上传', showCancel: false });
           return;
         }
         that.setData({ uploadingVideo: true, uploadProgress: 0, videoUploadStage: '视频上传中' });
@@ -1667,8 +1716,8 @@ Page({
             sizeBytes: file.size,
             onStage: function (stage) {
               that.setData({
-                videoUploadStage: '视频上传中',
-                uploadProgress: stage === 'compressing' ? 0 : that.data.uploadProgress
+                videoUploadStage: stage === 'saving' ? '正在保存视频' : '视频上传中',
+                uploadProgress: stage === 'saving' ? 100 : that.data.uploadProgress
               });
             }
           }).then(function () {
@@ -1804,7 +1853,7 @@ Page({
       count: 1,
       mediaType: this.data.canUploadVideo ? ['image', 'video'] : ['image'],
       sourceType: ['album', 'camera'],
-      sizeType: ['compressed'],
+      sizeType: ['original', 'compressed'],
       maxDuration: Math.min(60, Math.max(3, this.data.videoMaxSec || 5)),
       success: function (res) {
         const f = (res.tempFiles || [])[0];
@@ -1822,12 +1871,6 @@ Page({
           wx.showModal({ title: '视频超时', content: '单个视频最长 ' + maxSec + ' 秒（当前 ' + Math.round(Number(f.duration)) + ' 秒），请裁剪后再上传', showCancel: false });
           return;
         }
-        var maxMb = that.data.videoMaxMb || 50;
-        var rawGuardMb = Math.max(maxMb * 5, 500);
-        if (isVideo && Number(f.size) > rawGuardMb * 1024 * 1024) {
-          wx.showModal({ title: '视频过大', content: '单个视频不能超过 ' + maxMb + 'MB，请裁剪后再上传', showCancel: false });
-          return;
-        }
         that.setData({ uploadingStoryImage: true });
         qiniuUpload.uploadChosenFile(f, '岁月印记', function (pct) {
           that.setData({ uploadProgress: pct });
@@ -1836,11 +1879,8 @@ Page({
           maxImageKb: that.data.photoMaxKb || 500,
           canUpgrade: !!that.data.planCanUpgrade,
           onStage: function (stage) {
-            if (stage === 'compressing') {
-              wx.showLoading({ title: '正在上传中…', mask: true });
-            } else {
-              wx.hideLoading();
-            }
+            if (stage === 'saving') wx.showLoading({ title: '正在保存视频', mask: true });
+            else wx.hideLoading();
           }
         }).then(function (d) {
           wx.hideLoading();

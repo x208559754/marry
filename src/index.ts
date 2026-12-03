@@ -28,21 +28,18 @@ import { lotteryPage } from './lottery-page'
 import {
   getQiniuCreds,
   getQiniuDomain,
-  makeUploadToken,
-  newVideoKey,
   videoKeyAllowed,
   toQiniuMarker,
   fromQiniuMarker,
   publicObjectUrl,
   videoThumbUrl,
   deleteQiniuObject,
-  buildVideoTranscodeOps,
-  DEFAULT_VIDEO_MAX_MB,
-  MAX_VIDEO_MB,
   DEFAULT_VIDEO_MAX_SEC,
   MAX_VIDEO_SEC,
 } from './qiniu'
 import { mediaKindOf } from './media-kind'
+import { appendVideoCard, getYuqueConfig, readVideoUpload, removeVideoCard, uploadVideoToYuque } from './yuque'
+import { isPublicCdnVideoUrl, looksLikeImage, signVideoUploadToken, verifyVideoUploadToken, videoTokenResponse } from './yuque-doc'
 
 // 绑定的资源与环境变量见 src/auth.ts 的 Bindings 类型
 // （DB / PHOTOS / IMGBB_API_KEY / WX_APPID / WX_APPSECRET / WX_MOCK_LOGIN / SESSION_SECRET / ADMIN_OPENIDS）
@@ -441,39 +438,102 @@ app.post('/api/images', requireAdmin, async (c) => {
   return c.json(row ? withPublicUrls(origin, row) : row, 201)
 })
 
-// 七牛视频直传：后台签发短时上传凭证，小程序直接传到七牛，再调用 POST /api/videos 登记。
-// 库里只存 qiniu:<对象键>，完整网址在读出时用 config.qiniu_domain 拼接。
+// 视频改为经本服务上传到语雀：先发短时凭证（不是语雀 Cookie），小程序再把文件传到 /api/videos/upload。
+// 不限制视频大小。时长仍按套餐 videoMaxSec。库里存语雀返回的 cdn.nlark.com 公网地址。
 app.post('/api/videos/token', requireAdmin, async (c) => {
   const wid = getWid(c)
   const wp = await getWeddingPlan(c.env.DB, wid)
   if (wp.status === 'disabled') return c.json({ error: '该婚礼已被平台停用' }, 403)
   if (!wp.canUploadVideo) return limitReached(c, wp, '仅支持上传图片')
-  const creds = getQiniuCreds(c.env)
-  if ('error' in creds) return c.json({ error: creds.error }, 503)
+  const yuque = await getYuqueConfig(c.env.DB, c.env)
+  if ('error' in yuque) return c.json({ error: yuque.error }, 503)
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
   const isGallery = !(body.gallery === 0 || body.gallery === '0' || body.gallery === false)
   const cap = wp.ent.photos
   if (isGallery && await albumIsFull(c.env.DB, wid, cap)) {
     return limitReached(c, wp, '相册最多 ' + cap + ' 张')
   }
-  const key = newVideoKey(wid)
-  const domain = await getQiniuDomain(c.env.DB, c.env)
-  const maxMb = Math.min(MAX_VIDEO_MB, Math.max(1, wp.ent.videoMaxMb || DEFAULT_VIDEO_MAX_MB))
+  const minted = await signVideoUploadToken(c.env.SESSION_SECRET, { wid, openid: getOpenid(c), gallery: isGallery })
+  const origin = new URL(c.req.url).origin
   const maxSec = Math.min(MAX_VIDEO_SEC, Math.max(1, wp.ent.videoMaxSec || DEFAULT_VIDEO_MAX_SEC))
-  const maxBytes = maxMb * 1024 * 1024
-  const transcodeOps = buildVideoTranscodeOps(c.env as any, creds.bucket, key)
-  const minted = await makeUploadToken(creds, key, { fsizeLimit: maxBytes, ...transcodeOps })
-  return c.json({
+  return c.json(videoTokenResponse({
     token: minted.token,
-    key,
-    uploadUrl: creds.uploadUrl,
-    fileUrl: publicObjectUrl(domain, key),
-    domain,
+    uploadUrl: origin + '/api/videos/upload?wid=' + encodeURIComponent(wid),
     expireAt: minted.expireAt,
-    maxBytes,
-    maxMb,
     maxSec,
-  })
+  }))
+})
+
+app.post('/api/videos/upload', requireAdmin, async (c) => {
+  const wid = getWid(c)
+  const yuque = await getYuqueConfig(c.env.DB, c.env)
+  if ('error' in yuque) return c.json({ error: yuque.error }, 503)
+  const parsed = await readVideoUpload(c.req.raw).catch((err: Error) => ({ error: err.message || '上传内容无法读取' }))
+  if ('error' in parsed) return c.json({ error: parsed.error }, 400)
+  try {
+    const isGallery = !(parsed.fields.gallery === '0' || parsed.fields.gallery === 'false')
+    const tokenOk = await verifyVideoUploadToken(c.env.SESSION_SECRET, parsed.fields.token || '', {
+      wid,
+      openid: getOpenid(c),
+      gallery: isGallery,
+    })
+    if (!tokenOk) return c.json({ error: '上传凭证无效或已过期，请重新选择视频' }, 401)
+    const file = parsed.file
+    if (!file || file.size <= 0) return c.json({ error: '请选择要上传的视频文件' }, 400)
+    const head = new Uint8Array(await file.blob.slice(0, 32).arrayBuffer())
+    if (looksLikeImage(head)) return c.json({ error: '请上传视频文件' }, 400)
+    const wp = await getWeddingPlan(c.env.DB, wid)
+    if (wp.status === 'disabled') return c.json({ error: '该婚礼已被平台停用' }, 403)
+    if (!wp.canUploadVideo) return limitReached(c, wp, '仅支持上传图片')
+    const title = typeof parsed.fields.title === 'string' ? parsed.fields.title.trim().slice(0, 255) || null : null
+    const cap = wp.ent.photos
+    if (isGallery && await albumIsFull(c.env.DB, wid, cap)) {
+      return limitReached(c, wp, '相册最多 ' + cap + ' 张')
+    }
+    let uploaded: Awaited<ReturnType<typeof uploadVideoToYuque>>
+    try {
+      uploaded = await uploadVideoToYuque(yuque, file)
+    } catch (err) {
+      return c.json({ error: (err as Error).message || '语雀上传失败' }, 502)
+    }
+    if (uploaded.url.length > 1024) return c.json({ error: '语雀返回的播放地址过长' }, 502)
+    let docUpdated = false
+    try {
+      await appendVideoCard(yuque, {
+        name: uploaded.filename,
+        size: uploaded.size,
+        src: uploaded.url,
+        videoId: uploaded.videoId,
+        mime: uploaded.mime,
+      })
+      docUpdated = true
+    } catch (err) {
+      console.error('yuque doc update failed', (err as Error).message)
+    }
+    const origin = new URL(c.req.url).origin
+    if (!isGallery) {
+      return c.json({
+        id: null,
+        title,
+        url: uploaded.url,
+        thumb_url: '',
+        created_at: new Date().toISOString(),
+        kind: 'video',
+        gallery: false,
+        docUpdated,
+      }, 201)
+    }
+    const stored = { id: ('yuque:' + uploaded.videoId).slice(0, 191), url: uploaded.url, thumb_url: '', delete_url: null }
+    const id = await insertAlbumMedia(c.env.DB, wid, cap, title, stored, 'video')
+    if (id === null) return limitReached(c, wp, '相册最多 ' + cap + ' 张')
+    const row = await c.env.DB.prepare(
+      'SELECT id, title, url, thumb_url, created_at, kind FROM images WHERE id = ?',
+    ).bind(id).first<ImageRow>()
+    const body = row ? withPublicUrls(origin, row) : { id, title, url: uploaded.url, thumb_url: '', created_at: new Date().toISOString(), kind: 'video' }
+    return c.json({ ...body, docUpdated }, 201)
+  } finally {
+    if (parsed.file) await parsed.file.cleanup().catch(() => {})
+  }
 })
 
 app.post('/api/videos', requireAdmin, async (c) => {
@@ -557,7 +617,16 @@ app.delete('/api/images/:id', requireAdmin, async (c) => {
   }
 
   const qiniuKey = fromQiniuMarker(row.imgbb_id) || fromQiniuMarker(row.url)
-  if (qiniuKey) {
+  if (isPublicCdnVideoUrl(row.url) || (row.imgbb_id || '').startsWith('yuque:')) {
+    const yuque = await getYuqueConfig(c.env.DB, c.env)
+    if (!('error' in yuque) && row.url && isPublicCdnVideoUrl(row.url)) {
+      try {
+        await removeVideoCard(yuque, row.url)
+      } catch {
+        // 语雀文档里的卡片删不掉时，仍删除相册记录
+      }
+    }
+  } else if (qiniuKey) {
     const creds = getQiniuCreds(c.env)
     if (!('error' in creds)) {
       try {

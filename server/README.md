@@ -14,7 +14,8 @@
 - MySQL 8.4：库 `youxi`，用户 `youxi`@localhost，只监听 127.0.0.1；表结构 `schema.mysql.sql`
 
 .env 变量：DATABASE_URL、IMGBB_API_KEY、WX_APPID、WX_APPSECRET、WX_MOCK_LOGIN、SESSION_SECRET、ADMIN_OPENIDS、HOST、PORT
-  七牛视频直传（密钥只放环境变量，切勿写入仓库）：QINIU_AK、QINIU_SK、QINIU_BUCKET（youxisite）、QINIU_UPLOAD_URL（默认 https://up-z2.qiniup.com，华南 z2）、可选 QINIU_RS_URL；
+  语雀视频：Cookie 存在数据库 `config` 表、键名 `yuque_cookie`（全平台一份）。平台总管理员在小程序管理页「语雀」里粘贴新 Cookie 即可，保存后下一次上传就用新值，不必改 `.env`、不必重启。环境变量 `YUQUE_COOKIE`（须含 `_yuque_session` 和 `yuque_ctoken`）只在还没保存过时作兜底。接口不回传完整 Cookie。可选 YUQUE_DOC_ID（默认 294100859）、YUQUE_BOOK_ID（默认 86318346）。小程序先向本服务要短时凭证，再把视频传到本服务；本服务用当前 Cookie 上传到语雀并返回 `cdn.nlark.com` 公网地址。不在代码里限制视频大小。小程序播放该地址前，要把 `cdn.nlark.com` 加进 downloadFile 合法域名。
+  七牛仍用于背景音乐，以及已经存成 `qiniu:` 的旧视频（密钥只放环境变量，切勿写入仓库）：QINIU_AK、QINIU_SK、QINIU_BUCKET（youxisite）、QINIU_UPLOAD_URL（默认 https://up-z2.qiniup.com，华南 z2）、可选 QINIU_RS_URL；
   访问域名存在数据库 `config` 表、键名 `qiniu_domain`（默认 https://qn.youxitie.site），运行时读取并短缓存，改库即生效、不必重启。环境变量 QINIU_DOMAIN 仅作兜底。可在 `/platform`「设置」里修改。默认背景音乐也在同一页上传，记在 `config.default_bgm`；高级版婚礼可再上传自己的曲目（`audio/<wid>/...`）。试用账号（手机号+登录密码哈希）存在 `accounts` 表，新婚礼的 `wid` 为去横线的 UUID。
 
 ### 平台总后台

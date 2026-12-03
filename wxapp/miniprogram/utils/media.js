@@ -46,11 +46,20 @@ function isVideoFile(file) {
   return isVideoMedia({ url: file.tempFilePath || file.path || file.thumbTempFilePath || '' });
 }
 
+function isImageThumb(url) {
+  if (!url) return false;
+  // 七牛截帧地址路径仍是 .mp4，但查询串 vframe 会返回图片，可以当封面。
+  if (/vframe\//i.test(url)) return true;
+  return !VIDEO_EXT.test(stripUrlQuery(url));
+}
+
 function tagMedia(item) {
   var it = item && typeof item === 'object' ? item : { url: item };
   var kind = mediaKindOf(it);
   it.kind = kind;
   it.isVideo = kind === 'video';
+  var thumb = it.thumb_url || it.thumbUrl || '';
+  it.poster = kind === 'video' && isImageThumb(thumb) ? thumb : '';
   return it;
 }
 

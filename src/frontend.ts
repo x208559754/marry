@@ -90,7 +90,7 @@ export const page = `<!DOCTYPE html>
     if (mediaKindOf(img) === 'video') {
       var video = document.createElement('video');
       video.src = img.url;
-      video.poster = img.thumb_url || '';
+      video.poster = (img.thumb_url && /vframe\//i.test(img.thumb_url)) || (img.thumb_url && !/\.(mp4|mov|m4v|webm|avi|mkv|3gp|m3u8)(\?|#|$)/i.test(img.thumb_url)) ? img.thumb_url : '';
       video.controls = true;
       video.preload = 'metadata';
       video.playsInline = true;

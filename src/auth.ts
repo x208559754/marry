@@ -32,6 +32,10 @@ export type Bindings = {
   QINIU_DOMAIN?: string // 仅作 config.qiniu_domain 的兜底
   QINIU_UPLOAD_URL?: string
   QINIU_RS_URL?: string
+  // ---- 语雀视频（Cookie 只放环境变量，不下发、不入库）----
+  YUQUE_COOKIE?: string
+  YUQUE_DOC_ID?: string
+  YUQUE_BOOK_ID?: string
 }
 
 

@@ -1,9 +1,7 @@
-// wxapp/miniprogram/utils/qiniu-upload.js — 视频直传七牛：上传前自动压缩画质，按套餐上限校验大小，凭证由服务端签发。
+// 视频经自己的后端转到语雀：先拿短时凭证，再把原文件传到后端，后端返回公网播放地址。
+// 不压缩、不按大小拒绝。背景音乐仍走七牛直传。
 const api = require('./api.js');
 const media = require('./media.js');
-
-var DEFAULT_VIDEO_MAX_MB = 50;
-var DEFAULT_VIDEO_MAX_SEC = 5;
 
 function getFileSizeBytes(filePath) {
   return new Promise(function (resolve) {
@@ -27,20 +25,6 @@ function getFileSizeBytes(filePath) {
   });
 }
 
-function getPlatform() {
-  try {
-    if (typeof wx.getDeviceInfo === 'function') {
-      var info = wx.getDeviceInfo();
-      if (info && info.platform) return String(info.platform).toLowerCase();
-    }
-    if (typeof wx.getSystemInfoSync === 'function') {
-      var sys = wx.getSystemInfoSync();
-      if (sys && sys.platform) return String(sys.platform).toLowerCase();
-    }
-  } catch (e) {}
-  return '';
-}
-
 function getVideoMeta(filePath) {
   return new Promise(function (resolve) {
     if (!filePath || typeof wx.getVideoInfo !== 'function') {
@@ -55,55 +39,6 @@ function getVideoMeta(filePath) {
   });
 }
 
-// 仅在真机且视频仍超出套餐上限时才触发二次压缩（选视频时 wx.chooseMedia 的 compressed 模式已做安全硬件压缩；
-// 避免开发者工具及 iOS/Android 重复调用 wx.compressVideo 导致黑屏）
-function prepareVideoForUpload(filePath, maxBytes, notifyStage, knownSizeBytes) {
-  return getFileSizeBytes(filePath).then(function (fsBytes) {
-    var origBytes = fsBytes || Number(knownSizeBytes) || 0;
-    var platform = getPlatform();
-    var withinLimit = origBytes > 0 && maxBytes > 0 && origBytes <= maxBytes;
-    if (withinLimit || platform === 'devtools' || typeof wx.compressVideo !== 'function') {
-      return { filePath: filePath, sizeBytes: origBytes, compressed: false };
-    }
-    notifyStage('compressing');
-    return new Promise(function (resolve) {
-      var opts = {
-        src: filePath,
-        success: function (res) {
-          var outPath = res && res.tempFilePath;
-          if (!outPath) {
-            resolve({ filePath: filePath, sizeBytes: origBytes, compressed: false });
-            return;
-          }
-          Promise.all([getFileSizeBytes(outPath), getVideoMeta(outPath)]).then(function (arr) {
-            var outBytes = arr[0] || (Number(res.size) > 0 ? Math.round(Number(res.size) * 1024) : 0);
-            var meta = arr[1];
-            // 校验视频轨宽高和时长，防止编码异常产生黑屏视频；异常则弃用压缩结果（若原片仍超限则直接拦截不让上传）
-            var videoTrackBroken = meta && (!(Number(meta.width) > 0) || !(Number(meta.height) > 0) || !(Number(meta.duration) > 0));
-            if (videoTrackBroken || (origBytes > 0 && outBytes > 0 && outBytes >= origBytes)) {
-              resolve({ filePath: filePath, sizeBytes: origBytes, compressed: false });
-            } else {
-              resolve({ filePath: outPath, sizeBytes: outBytes || origBytes, compressed: true });
-            }
-          });
-        },
-        fail: function () {
-          resolve({ filePath: filePath, sizeBytes: origBytes, compressed: false });
-        }
-      };
-      // iOS 避开容易黑屏的 medium 档，使用 high；Android 使用稳定 H.264 码率参数
-      if (platform === 'ios') {
-        opts.quality = 'high';
-      } else {
-        opts.bitrate = 2000;
-        opts.fps = 30;
-        opts.resolution = 0.75;
-      }
-      wx.compressVideo(opts);
-    });
-  });
-}
-
 function uploadVideo(filePath, title, onProgress, opts) {
   if (!filePath) return Promise.reject(new Error('请选择要上传的视频'));
   opts = opts || {};
@@ -111,12 +46,10 @@ function uploadVideo(filePath, title, onProgress, opts) {
     if (typeof opts.onStage === 'function') opts.onStage(stage);
   };
   return api.getVideoUploadToken({ gallery: opts.gallery }).then(function (t) {
-    if (!t || !t.token || !t.key || !t.uploadUrl) {
-      throw new Error((t && t.error) || '未获得七牛上传凭证');
+    if (!t || !t.token || !t.uploadUrl) {
+      throw new Error((t && t.error) || '未获得视频上传凭证');
     }
-    var maxBytes = Number(t.maxBytes) || (DEFAULT_VIDEO_MAX_MB * 1024 * 1024);
-    var maxMb = Number(t.maxMb) || Math.max(1, Math.round(maxBytes / (1024 * 1024)));
-    var maxSec = Number(t.maxSec) || DEFAULT_VIDEO_MAX_SEC;
+    var maxSec = Number(t.maxSec) || 0;
     var checkDuration = function () {
       var knownDur = Number(opts.duration) || 0;
       if (knownDur > 0) return Promise.resolve(knownDur);
@@ -125,46 +58,27 @@ function uploadVideo(filePath, title, onProgress, opts) {
       });
     };
     return checkDuration().then(function (durSec) {
-      if (durSec > 0 && maxSec > 0 && durSec > maxSec + 0.6) {
+      if (maxSec > 0 && durSec > 0 && durSec > maxSec + 0.6) {
         throw new Error('视频时长为 ' + Math.round(durSec) + ' 秒，超出当前套餐上限（' + maxSec + ' 秒），请裁剪后再上传');
       }
-      return prepareVideoForUpload(filePath, maxBytes, notifyStage, opts.sizeBytes);
-    }).then(function (prepared) {
-      if (prepared.sizeBytes > 0 && prepared.sizeBytes > maxBytes) {
-        var actualMb = (prepared.sizeBytes / (1024 * 1024)).toFixed(1);
-        throw new Error('视频大小为 ' + actualMb + 'MB，超出当前套餐上限（' + maxMb + 'MB），无法上传，请裁剪后再试');
-      }
       notifyStage('uploading');
-      return new Promise(function (resolve, reject) {
-        var task = wx.uploadFile({
-          url: t.uploadUrl,
-          filePath: prepared.filePath,
-          name: 'file',
-          formData: { token: t.token, key: t.key },
-          success: function (res) {
-            var body = {};
-            try { body = typeof res.data === 'string' ? JSON.parse(res.data || '{}') : (res.data || {}); } catch (e) {}
-            if (res.statusCode < 200 || res.statusCode >= 300) {
-              if (res.statusCode === 413 || /fsize/i.test(String(body && body.error || ''))) {
-                reject(new Error('视频大小超出当前套餐上限（' + maxMb + 'MB），请缩短时长后重试'));
-                return;
-              }
-              reject(new Error((body && (body.error || body.error_code)) || ('七牛上传失败（HTTP ' + res.statusCode + '）')));
-              return;
-            }
-            var key = (body && body.key) || t.key;
-            api.saveVideo({ key: key, title: title || '', gallery: opts.gallery }).then(resolve, reject);
-          },
-          fail: function (err) {
-            reject(new Error((err && err.errMsg) || '七牛上传失败'));
-          }
-        });
-        if (task && typeof task.onProgressUpdate === 'function' && typeof onProgress === 'function') {
-          task.onProgressUpdate(function (p) {
-            onProgress(p.progress || 0);
-          });
+      var gallery = (opts.gallery === 0 || opts.gallery === '0' || opts.gallery === false) ? '0' : '1';
+      return api.uploadFile(t.uploadUrl, filePath, {
+        token: t.token,
+        title: title || '',
+        gallery: gallery
+      }, {
+        timeout: 40 * 60 * 1000,
+        onProgress: function (pct) {
+          if (pct >= 100) notifyStage('saving');
+          if (typeof onProgress === 'function') onProgress(pct);
         }
       });
+    }).then(function (saved) {
+      var url = saved && (saved.url || saved.fileUrl);
+      if (!url) throw new Error('上传成功但未返回播放地址');
+      if (saved.docUpdated === false) console.warn('[video] 播放地址已保存，语雀文档卡片未写入');
+      return saved;
     });
   });
 }

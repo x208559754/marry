@@ -19,7 +19,7 @@
     >
       <image
         class="grid-img"
-        src="{{item.thumb_url || item.url}}"
+        src="{{item.isVideo ? item.poster : (item.thumb_url || item.url)}}"
         mode="aspectFill"
         lazy-load="{{true}}"
       ></image>

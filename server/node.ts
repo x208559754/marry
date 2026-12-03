@@ -42,6 +42,10 @@ const bindings = {
   QINIU_DOMAIN: env.QINIU_DOMAIN || '',
   QINIU_UPLOAD_URL: env.QINIU_UPLOAD_URL || '',
   QINIU_RS_URL: env.QINIU_RS_URL || '',
+  // 语雀登录 Cookie 只从环境变量读取。不要写进代码或下发给小程序。
+  YUQUE_COOKIE: env.YUQUE_COOKIE || '',
+  YUQUE_DOC_ID: env.YUQUE_DOC_ID || '',
+  YUQUE_BOOK_ID: env.YUQUE_BOOK_ID || '',
 }
 
 // Caddy 终止 HTTPS 后以 http 反代到本机：按 X-Forwarded-Proto 还原 https，
@@ -66,6 +70,12 @@ const server = serve(
   },
   (info) => console.log('youxi listening on http://' + HOST + ':' + info.port),
 )
+
+// 视频会先上传到本服务，再由本服务转到语雀。语雀对大文件可能几分钟不返回，不能用 Node 默认的 5 分钟请求超时掐断。
+const httpServer = server as { requestTimeout?: number; headersTimeout?: number; timeout?: number }
+httpServer.requestTimeout = 45 * 60 * 1000
+httpServer.headersTimeout = 60 * 1000
+httpServer.timeout = 0
 
 // ---------------- 抽奖大屏 WebSocket：/api/lottery/ws?wid= ----------------
 const rooms = new Map<string, Set<WebSocket>>()

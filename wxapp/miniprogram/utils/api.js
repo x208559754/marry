@@ -111,7 +111,9 @@ function request(method, path, data) {
 }
 
 // wx.uploadFile 封装（multipart：file + formData 字段）
-function uploadFile(path, filePath, formData) {
+// opts.timeout 单位毫秒；视频上传要覆盖「传到本服务 + 本服务再传到语雀」的等待。
+function uploadFile(path, filePath, formData, opts) {
+  opts = opts || {};
   var attempt = function (retried) {
     return new Promise(function (resolve, reject) {
       var header = {};
@@ -119,12 +121,13 @@ function uploadFile(path, filePath, formData) {
       if (token) header['Authorization'] = 'Bearer ' + token;
       var pass = getSuperAdminPasscode();
       if (pass) header['x-admin-passcode'] = pass;
-      wx.uploadFile({
-        url: BASE_URL + path,
+      var task = wx.uploadFile({
+        url: /^https?:\/\//i.test(path) ? path : (BASE_URL + path),
         filePath: filePath,
         name: 'file',
         formData: formData || {},
         header: header,
+        timeout: opts.timeout || 60000,
         success: function (res) {
           var body = {};
           try { body = JSON.parse(res.data || '{}'); } catch (e) {}
@@ -141,6 +144,9 @@ function uploadFile(path, filePath, formData) {
         },
         fail: function (err) { reject(new Error((err && err.errMsg) || '上传失败')); }
       });
+      if (task && typeof task.onProgressUpdate === 'function' && typeof opts.onProgress === 'function') {
+        task.onProgressUpdate(function (p) { opts.onProgress(p.progress || 0); });
+      }
     });
   };
   return attempt(false);
@@ -330,7 +336,7 @@ function deletePhoto(id) {
   return request('DELETE', widPath('/api/images/' + id));
 }
 
-// 七牛视频直传：向服务端要凭证（含 uploadUrl），再由 qiniu-upload.js 直传到七牛，最后调用 saveVideo 登记。
+// 视频上传：向自己的后端要短时凭证，再把文件传到凭证里的 uploadUrl（后端持有语雀 Cookie 并返回公网播放地址）。
 function getVideoUploadToken(opts) {
   return ensureLogin().then(function () {
     return request('POST', widPath('/api/videos/token'), opts || {});
@@ -620,6 +626,14 @@ function getSuperAdminPlans() {
   return request('GET', '/api/superadmin/plans');
 }
 
+function getYuqueCookie() {
+  return request('GET', '/api/superadmin/yuque-cookie');
+}
+
+function saveYuqueCookie(cookie) {
+  return request('PUT', '/api/superadmin/yuque-cookie', { cookie: cookie || '' });
+}
+
 function saveSuperAdminPlan(code, data) {
   return request('PUT', '/api/superadmin/plans/' + encodeURIComponent(code), data || {});
 }
@@ -766,6 +780,8 @@ module.exports = {
   saveSuperAdminWeddingOverrides: saveSuperAdminWeddingOverrides,
   setSuperAdminWeddingStatus: setSuperAdminWeddingStatus,
   getSuperAdminPlans: getSuperAdminPlans,
+  getYuqueCookie: getYuqueCookie,
+  saveYuqueCookie: saveYuqueCookie,
   saveSuperAdminPlan: saveSuperAdminPlan,
   // 业务（与旧版同名，页面侧改动最小）
   getWeddingConfig: getWeddingConfig,
@@ -775,6 +791,7 @@ module.exports = {
   moveAlbumPhoto: moveAlbumPhoto,
   uploadPhoto: uploadPhoto,
   uploadMedia: uploadMedia,
+  uploadFile: uploadFile,
   deletePhoto: deletePhoto,
   getVideoUploadToken: getVideoUploadToken,
   saveVideo: saveVideo,
