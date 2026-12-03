@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS images (
   thumb_url VARCHAR(1024) NOT NULL,
   delete_url VARCHAR(1024) NULL,
   status VARCHAR(16) NOT NULL DEFAULT 'visible',
-  kind VARCHAR(16) NOT NULL DEFAULT 'image',
+  kind VARCHAR(16) NOT NULL DEFAULT 'image', -- image | video；新视频 url 为语雀 cdn.nlark.com 地址
   created_at VARCHAR(40) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
   KEY idx_images_wedding (wedding_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

@@ -202,7 +202,7 @@
         </view>
         <view class="sp-pair">
           <view class="sp-field">
-            <text class="sp-label">单视频上限（MB，1–500）</text>
+            <text class="sp-label">单视频大小（MB，暂不拦截）</text>
             <input class="sp-input" type="number" value="{{superOvForm.videoMaxMb}}" bindinput="onSuperOvInput" data-field="videoMaxMb" />
           </view>
           <view class="sp-field">
@@ -284,7 +284,7 @@
         <view class="sp-pc-limits">
           <text class="sp-lim">相册最多 {{item.ent.photos}} 张</text>
           <text class="sp-lim">单图最高 {{item.photoMaxText}}</text>
-          <text class="sp-lim" wx:if="{{item.code !== 'free'}}">单视频最高 {{item.ent.videoMaxMb || 50}}MB / {{item.ent.videoMaxSec || 5}}秒</text>
+          <text class="sp-lim" wx:if="{{item.code !== 'free'}}">视频最长 {{item.ent.videoMaxSec || 5}} 秒（大小暂不限制）</text>
           <text class="sp-lim">抽奖奖项 {{item.ent.lotteryPrizes ? (item.ent.lotteryPrizes + ' 个') : '不限'}}</text>
           <text class="sp-lim">抽奖人数 {{item.ent.lotteryParticipants ? (item.ent.lotteryParticipants + ' 人') : '不限'}}</text>
           <text class="sp-lim">主题 {{item.ent.lotteryThemes.length}} 套</text>
@@ -436,7 +436,7 @@
         <text class="ug-title">{{canUploadVideo ? '上传照片和视频' : '上传照片'}}</text>
         <text class="ug-desc" wx:if="{{planLoaded && !canUploadVideo}}">当前套餐仅支持上传图片。</text>
         <text class="ug-desc" wx:if="{{albumPhotoLimit}}">相册 {{photosList.length}} / {{albumPhotoLimit}} 张 · 单图最高 {{photoMaxText}}</text>
-        <text class="ug-desc" wx:if="{{canUploadVideo}}">单个视频最高 {{videoMaxMb}}MB · 最长 {{videoMaxSec}} 秒</text>
+        <text class="ug-desc" wx:if="{{canUploadVideo}}">视频暂不限制大小 · 最长 {{videoMaxSec}} 秒</text>
 
         <button class="btn-primary ug-btn" bindtap="chooseAndUploadPhoto" loading="{{uploading}}" disabled="{{movingPhoto || photoDragId}}">
           {{canUploadVideo ? '选取并上传照片或视频' : '选取并上传照片'}}
@@ -455,7 +455,7 @@
       >
         <view wx:for="{{photosList}}" wx:key="id" class="pm-item {{photoDragId === item.id ? 'pm-drag-source' : ''}} {{photoDropId === item.id ? 'pm-drop-target' : ''}}">
           <view class="pm-thumb" bindtap="previewPhoto" bindtouchstart="rememberPhotoTouch" bindlongpress="beginPhotoDrag" data-id="{{item.id}}" data-url="{{item.url}}" data-kind="{{item.kind}}">
-            <image class="pm-img" src="{{item.thumb_url || item.thumbUrl || item.url}}" mode="aspectFill"></image>
+            <image class="pm-img" src="{{(item.isVideo || item.kind === 'video') ? item.poster : (item.thumb_url || item.thumbUrl || item.url)}}" mode="aspectFill"></image>
             <view class="pm-play" wx:if="{{item.isVideo || item.kind === 'video'}}">▶</view>
           </view>
           <view class="pm-caption">
@@ -943,7 +943,7 @@
           >
             <image
               class="sf-pick-img {{storyForm.image === item.url ? 'sf-pick-active' : ''}}"
-              src="{{item.thumb_url || item.thumbUrl || item.url}}"
+              src="{{(item.isVideo || item.kind === 'video') ? item.poster : (item.thumb_url || item.thumbUrl || item.url)}}"
               mode="aspectFill"
             ></image>
             <view class="sf-pick-play" wx:if="{{item.isVideo || item.kind === 'video'}}">▶</view>
@@ -1077,7 +1077,7 @@
         </view>
         <view class="modal-form-row" wx:if="{{planEditForm.code !== 'free'}}">
           <view class="modal-form-item" style="flex:1;margin-right:12rpx;">
-            <text class="mf-label">单视频上限（MB，1–500）</text>
+            <text class="mf-label">单视频大小（MB，暂不拦截）</text>
             <input class="mf-input" type="number" value="{{planEditForm.videoMaxMb}}" bindinput="onPlanEditInput" data-field="videoMaxMb" />
           </view>
           <view class="modal-form-item" style="flex:1;margin-left:12rpx;">

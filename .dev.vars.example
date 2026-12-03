@@ -17,6 +17,12 @@ WX_MOCK_LOGIN=1
 # 生成方式：node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
 SESSION_SECRET=
 
+# 语雀视频上传 Cookie（须含 _yuque_session 和 yuque_ctoken）。只放环境变量，不要写进代码，也不要发给小程序。
+YUQUE_COOKIE=
+# 可选，默认就是「存储图集 / 视频」那篇文档
+# YUQUE_DOC_ID=294100859
+# YUQUE_BOOK_ID=86318346
+
 # 平台超级管理员 openid 白名单（逗号分隔；可管理所有婚礼）
 # 单场婚礼的管理员在数据库 users.is_admin 里配置，不需要写在这里
 # 本地开发：可填 mock openid（wx_guest_xxx）来测试超管功能

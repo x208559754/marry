@@ -432,7 +432,7 @@ function overrideDialog(w, done){
   };
   var triRow = function(k, on, off){ var v = has(k) ? (ov[k] ? '1' : '0') : ''; return '<label>' + ENT_LABEL[k] + '</label><div>' + sel('o_' + k, [['', '跟随套餐（' + (base[k] ? on : off) + '）'], ['1', on], ['0', off]], v) + '</div>'; };
   var html = '<h3><span>单独调整权益 · ' + esc(w.couple || w.id) + '</span><a data-close>✕</a></h3><div class="muted" style="font-size:13px;margin-bottom:12px">只对这一场婚礼生效，优先于套餐设置；改套餐后仍然保留。当前套餐：' + esc(pi.name) + '</div><div class="form">' +
-    numRow('photos', '，最多 ' + pi.photoLimit + ' 张') + numRow('photoMaxKb', '，50–15360 KB（500=500KB，2048=2MB）') + numRow('videoMaxMb', '，1–500 MB（付费版生效）') + numRow('videoMaxSec', '，1–60 秒（默认 5 秒）') + numRow('lotteryPrizes', '，0 = 不限') + numRow('lotteryParticipants', '，0 = 不限') +
+    numRow('photos', '，最多 ' + pi.photoLimit + ' 张') + numRow('photoMaxKb', '，50–15360 KB（500=500KB，2048=2MB）') + numRow('videoMaxMb', '，字段仍保存；语雀上传暂不按大小拦截') + numRow('videoMaxSec', '，1–60 秒（默认 5 秒）') + numRow('lotteryPrizes', '，0 = 不限') + numRow('lotteryParticipants', '，0 = 不限') +
     '<label>' + ENT_LABEL.lotteryThemes + '</label><div><label style="color:var(--ink)"><input type="checkbox" id="o_th_on"' + (has('lotteryThemes') ? ' checked' : '') + '> 单独设置</label> <span id="o_th">' + THEMES.map(function(t){ var on = (has('lotteryThemes') ? ov.lotteryThemes : base.lotteryThemes).indexOf(t.key) >= 0; return '<label style="color:var(--ink);margin-left:10px"><input type="checkbox" value="' + t.key + '"' + (on ? ' checked' : '') + '> ' + esc(t.name) + '</label>'; }).join('') + '</span></div>' +
     triRow('watermark', '显示平台标识', '去除平台标识') +
     '<label>' + ENT_LABEL.badge + '</label><div><label style="color:var(--ink)"><input type="checkbox" id="o_badge_on"' + (has('badge') ? ' checked' : '') + '> 单独设置</label> <input id="o_badge" maxlength="6" style="width:120px" placeholder="如：尊享，留空=不显示" value="' + esc(has('badge') ? ov.badge : base.badge) + '"></div>' +
@@ -615,7 +615,7 @@ function planEditor(p){
     '</div><div class="form">' +
     '<label>相册上限（张）</label><div><input id="ePhotos" type="number" min="1" value="' + e.photos + '"><div class="muted" style="font-size:12px">普通版和免费版可设为 1–4 张</div></div>' +
     '<label>单图上限（KB）</label><div><input id="ePhotoMaxKb" type="number" min="50" max="15360" value="' + (e.photoMaxKb || (isFree ? 500 : 2048)) + '"><div class="muted" style="font-size:12px">50–15360 KB（免费版默认 500KB，付费版默认 2048KB=2MB）</div></div>' +
-    '<label>单视频上限（MB）</label><div><input id="eVideoMaxMb" type="number" min="1" max="500" value="' + (e.videoMaxMb || 50) + '"><div class="muted" style="font-size:12px">1–500 MB，默认 50MB（仅付费套餐可传视频）</div></div>' +
+    '<label>单视频上限（MB）</label><div><input id="eVideoMaxMb" type="number" min="1" max="500" value="' + (e.videoMaxMb || 50) + '"><div class="muted" style="font-size:12px">字段仍会保存。当前语雀上传不按这个大小拦截，先不限制视频大小。</div></div>' +
     '<label>视频时长上限（秒）</label><div><input id="eVideoMaxSec" type="number" min="1" max="60" value="' + (e.videoMaxSec || 5) + '"><div class="muted" style="font-size:12px">1–60 秒，默认 5 秒（短视频省流量、秒开播放）</div></div>' +
     '<label>抽奖奖项上限</label><input id="ePrizes" type="number" min="0" value="' + e.lotteryPrizes + '" placeholder="0 = 不限">' +
     '<label>抽奖人数上限</label><input id="ePeople" type="number" min="0" value="' + e.lotteryParticipants + '" placeholder="0 = 不限">' +

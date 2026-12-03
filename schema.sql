@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS images (
   thumb_url TEXT NOT NULL,           -- 缩略图地址
   delete_url TEXT,                   -- ImgBB 提供的删除链接
   status TEXT NOT NULL DEFAULT 'visible',
-  kind TEXT NOT NULL DEFAULT 'image', -- image | video（视频 url 存 qiniu:对象键，展示时再拼域名）
+  kind TEXT NOT NULL DEFAULT 'image', -- image | video（新视频存语雀 cdn.nlark.com 地址；旧视频可能仍是 qiniu:对象键）
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

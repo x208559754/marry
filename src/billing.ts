@@ -21,7 +21,7 @@ export type Effect = (typeof EFFECTS)[number]
 export type Entitlements = {
   photos: number // 相册上限（张）
   photoMaxKb: number // 单张图片上限（KB）
-  videoMaxMb: number // 单个视频上限（MB，仅支持上传视频的付费套餐生效）
+  videoMaxMb: number // 历史套餐字段。语雀上传通道暂不按它拦截大小，时长仍看 videoMaxSec。
   videoMaxSec: number // 单个视频最长时长（秒，默认 5 秒，总后台可调 1–60 秒）
   lotteryPrizes: number // 抽奖奖项上限，0 = 不限
   lotteryParticipants: number // 抽奖人数上限，0 = 不限
@@ -171,8 +171,8 @@ export function sanitizePlan(raw: any, base?: PlanDef): PlanDef {
   out.ent.photos = Math.min(out.ent.photos, planPhotoLimit(out))
   out.features = out.features.map((feature) => {
     if (/^婚纱相册最多\s*\d+\s*张$/.test(feature)) return '婚纱相册最多 ' + out.ent.photos + ' 张'
-    if (/^支持上传婚礼(?:短)?视频（单视频最高\s*\d+\s*MB(?:\s*\/\s*\d+\s*秒)?）$/.test(feature)) {
-      return '支持上传婚礼短视频（单视频最高 ' + out.ent.videoMaxMb + 'MB / ' + out.ent.videoMaxSec + '秒）'
+    if (/^支持上传婚礼(?:短)?视频（/.test(feature)) {
+      return '支持上传婚礼短视频（最长 ' + out.ent.videoMaxSec + ' 秒，暂不限制大小）'
     }
     return feature
   })
