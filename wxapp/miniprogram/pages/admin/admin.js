@@ -98,6 +98,10 @@ Page({
     selectedMyWeddingIndex: 0,
     currentMyWeddingDisplay: '',
     superMode: 'wedding',
+    yuqueCookieLoading: false,
+    yuqueCookieSaving: false,
+    yuqueCookieInput: '',
+    yuqueCookieStatus: { configured: false, source: 'none', updatedAt: '', hint: '', loaded: false },
     superUsersLoading: false,
     superUserFilter: 'all',
     superUserQuery: '',
@@ -411,7 +415,64 @@ Page({
     if (mode === 'users') this.loadSuperUsers();
     else if (mode === 'entitlement') this.loadSuperEntitlement();
     else if (mode === 'plans') this.loadSuperPlans();
+    else if (mode === 'yuque') this.loadYuqueCookie();
     else this.loadPlan();
+  },
+
+  loadYuqueCookie: function () {
+    if (!this.data.isSuperAdmin) return;
+    var that = this;
+    this.setData({ yuqueCookieLoading: true });
+    api.getYuqueCookie().then(function (d) {
+      if (!that.data.isSuperAdmin) return;
+      var status = d || {};
+      that.setData({
+        yuqueCookieLoading: false,
+        yuqueCookieStatus: {
+          configured: !!status.configured,
+          source: status.source || 'none',
+          updatedAt: status.updatedAt ? String(status.updatedAt).replace('T', ' ').replace(/\.\d+Z$/, '').replace('Z', '') : '',
+          hint: status.hint || '',
+          loaded: true
+        }
+      });
+    }).catch(function (err) {
+      that.setData({ yuqueCookieLoading: false });
+      wx.showToast({ title: (err && err.message) || '读取语雀状态失败', icon: 'none' });
+    });
+  },
+
+  onYuqueCookieInput: function (e) {
+    this.setData({ yuqueCookieInput: e.detail.value });
+  },
+
+  saveYuqueCookie: function () {
+    if (!this.data.isSuperAdmin || this.data.yuqueCookieSaving) return;
+    var cookie = (this.data.yuqueCookieInput || '').trim();
+    if (!cookie) {
+      wx.showToast({ title: '请先粘贴 Cookie', icon: 'none' });
+      return;
+    }
+    var that = this;
+    this.setData({ yuqueCookieSaving: true });
+    api.saveYuqueCookie(cookie).then(function (d) {
+      var status = d || {};
+      that.setData({
+        yuqueCookieSaving: false,
+        yuqueCookieInput: '',
+        yuqueCookieStatus: {
+          configured: !!status.configured,
+          source: status.source || 'saved',
+          updatedAt: status.updatedAt ? String(status.updatedAt).replace('T', ' ').replace(/\.\d+Z$/, '').replace('Z', '') : '',
+          hint: status.hint || '',
+          loaded: true
+        }
+      });
+      wx.showToast({ title: '已保存，立即生效', icon: 'success' });
+    }).catch(function (err) {
+      that.setData({ yuqueCookieSaving: false });
+      wx.showModal({ title: '未能保存', content: (err && err.message) || '请检查 Cookie 后重试', showCancel: false });
+    });
   },
 
   onSuperUserQueryInput: function (e) {
@@ -1138,6 +1199,8 @@ Page({
       isSuperAdmin: false,
       isWeddingAdmin: false,
       superMode: 'wedding',
+      yuqueCookieInput: '',
+      yuqueCookieStatus: { configured: false, source: 'none', updatedAt: '', hint: '', loaded: false },
       superEntData: null,
       superUsersList: [],
       superPlansList: [],

@@ -35,6 +35,7 @@ import {
   EFFECT_NAMES,
 } from './billing'
 import { getQiniuDomain, foldConfigMedia, expandConfigMedia } from './qiniu'
+import { getYuqueCookieStatus, setYuqueCookie } from './yuque'
 import { canCustomizeBgm, getPlatformDefaultBgm, resolvePlayback, storedFromConfig } from './bgm'
 import { genUniqueWid, isValidWid } from './wid'
 import { registerTrialRoutes } from './trial-routes'
@@ -821,6 +822,21 @@ wedding.post('/superadmin/wedding', optionalAuth, async (c) => {
       .run()
   }
   return ok(c, { id, saved: true })
+})
+
+// 语雀登录 Cookie：全平台一份，存在 config.yuque_cookie。只允许平台总管理员读写状态或更换。
+// 响应不含完整 Cookie。保存后下一次上传即使用新值，不必重启。
+wedding.get('/superadmin/yuque-cookie', optionalAuth, async (c) => {
+  if (!(await checkSuperAdminAuth(c))) return fail(c, '口令无效或未授权', 403)
+  return ok(c, await getYuqueCookieStatus(c.env.DB, c.env))
+})
+wedding.put('/superadmin/yuque-cookie', optionalAuth, async (c) => {
+  if (!(await checkSuperAdminAuth(c))) return fail(c, '口令无效或未授权', 403)
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
+  const cookie = typeof body.cookie === 'string' ? body.cookie : ''
+  const saved = await setYuqueCookie(c.env.DB, cookie)
+  if (!saved.ok) return fail(c, saved.error, 400)
+  return ok(c, saved.status)
 })
 
 // PUT /api/superadmin/passcode → 修改超级管理员口令（存入数据库）

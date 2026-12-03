@@ -17,7 +17,9 @@ WX_MOCK_LOGIN=1
 # 生成方式：node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
 SESSION_SECRET=
 
-# 语雀视频上传 Cookie（须含 _yuque_session 和 yuque_ctoken）。只放环境变量，不要写进代码，也不要发给小程序。
+# 语雀视频上传 Cookie（须含 _yuque_session 和 yuque_ctoken）。
+# 只在数据库 config.yuque_cookie 还没有值时使用。平台总管理员可在小程序「语雀」页更换，保存后不必重启。
+# 不要把真实 Cookie 写进仓库。
 YUQUE_COOKIE=
 # 可选，默认就是「存储图集 / 视频」那篇文档
 # YUQUE_DOC_ID=294100859

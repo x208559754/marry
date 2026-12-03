@@ -93,6 +93,7 @@
         <view class="sm-item {{superMode === 'users' ? 'is-on' : ''}}" bindtap="switchSuperMode" data-mode="users">注册用户</view>
         <view class="sm-item {{superMode === 'entitlement' ? 'is-on' : ''}}" bindtap="switchSuperMode" data-mode="entitlement">单场权益</view>
         <view class="sm-item {{superMode === 'plans' ? 'is-on' : ''}}" bindtap="switchSuperMode" data-mode="plans">套餐限制</view>
+        <view class="sm-item {{superMode === 'yuque' ? 'is-on' : ''}}" bindtap="switchSuperMode" data-mode="yuque">语雀</view>
       </view>
     </view>
 
@@ -294,6 +295,32 @@
           <text class="sp-lim">{{item.days ? (item.days + ' 天') : '永久有效'}}</text>
         </view>
         <button class="btn-gold sp-pc-edit" bindtap="openPlanEditModal" data-code="{{item.code}}">编辑价格与权益限制</button>
+      </view>
+    </view>
+
+    <!-- 总后台：全平台一份语雀 Cookie。只在总管理员界面出现，保存后不必重启。 -->
+    <view class="super-panel" wx:if="{{isSuperAdmin && superMode === 'yuque'}}">
+      <view class="card">
+        <view class="sp-head">
+          <view>
+            <text class="sp-title">语雀登录 Cookie</text>
+            <text class="sp-sub">全平台共用一篇「视频」文档，改完立即用于下一次上传</text>
+          </view>
+          <button class="btn-mini-refresh" bindtap="loadYuqueCookie" loading="{{yuqueCookieLoading}}">刷新</button>
+        </view>
+        <text class="sp-hint">Cookie 会过期。在浏览器登录语雀后复制请求头里的 Cookie，粘贴到下面保存。服务器只保存这一份，不会把完整内容发回小程序，也不必改服务器上的环境变量或重启。</text>
+        <view class="sp-cookie-status" wx:if="{{yuqueCookieStatus.loaded}}">
+          <text class="sp-cookie-state {{yuqueCookieStatus.configured ? 'is-on' : ''}}">{{yuqueCookieStatus.configured ? '已配置' : '未配置'}}</text>
+          <text class="sp-cookie-src" wx:if="{{yuqueCookieStatus.source === 'saved'}}">来源：小程序保存{{yuqueCookieStatus.updatedAt ? (' · ' + yuqueCookieStatus.updatedAt) : ''}}</text>
+          <text class="sp-cookie-src" wx:elif="{{yuqueCookieStatus.source === 'env'}}">来源：服务器环境变量（保存后改为以这里为准）</text>
+          <text class="sp-cookie-src" wx:else>还没有可用的 Cookie，视频暂时无法上传</text>
+          <text class="sp-cookie-hint" wx:if="{{yuqueCookieStatus.hint}}">{{yuqueCookieStatus.hint}}</text>
+        </view>
+        <view class="sp-field">
+          <text class="sp-label">新的 Cookie（需同时包含 _yuque_session 和 yuque_ctoken）</text>
+          <textarea class="sp-cookie-input" maxlength="8000" placeholder="粘贴整段 Cookie，保存后这里会清空" value="{{yuqueCookieInput}}" bindinput="onYuqueCookieInput" />
+        </view>
+        <button class="btn-primary unlock-btn" bindtap="saveYuqueCookie" loading="{{yuqueCookieSaving}}" disabled="{{yuqueCookieSaving}}">保存语雀 Cookie</button>
       </view>
     </view>
 

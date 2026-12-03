@@ -7,13 +7,17 @@ import {
   extractPublicVideoUrl,
   extractPublicVideoUrlFromText,
   formatDateInShanghai,
+  maskYuqueCookie,
+  normalizeYuqueCookie,
   parseMultipart,
+  pickYuqueCookie,
   removeVideoFromLake,
   sanitizeYuqueMessage,
   signVideoUploadToken,
   verifyVideoUploadToken,
   videoCardHtml,
   videoTokenResponse,
+  yuqueCookieStatus,
   yuqueVideoAttachUrl,
 } from '../src/yuque-doc.ts'
 
@@ -138,6 +142,26 @@ test('multipart upload keeps the whole file and the temporary token', async () =
   } finally {
     if (parsed.file) await parsed.file.cleanup()
   }
+})
+
+test('saved cookie wins over the env fallback and status never includes the secret', () => {
+  const session = 'session-value-do-not-leak-9f3a'
+  const ctoken = 'ctoken-value-do-not-leak-77c1'
+  const cookie = '_yuque_session=' + session + '; yuque_ctoken=' + ctoken
+  const missing = normalizeYuqueCookie('_yuque_session=' + session)
+  assert.equal('error' in missing, true)
+  const ok = normalizeYuqueCookie('\n' + cookie + '\n')
+  assert.equal('cookie' in ok && ok.cookie.includes('_yuque_session='), true)
+  assert.deepEqual(pickYuqueCookie(cookie, 'env-cookie'), { cookie, source: 'saved' })
+  assert.equal(pickYuqueCookie('  ', 'YUQUE_ENV=1; _yuque_session=abc; yuque_ctoken=def').source, 'env')
+  const status = yuqueCookieStatus(cookie, 'other', '2026-12-03T08:00:00.000Z')
+  assert.deepEqual(Object.keys(status).sort(), ['configured', 'hint', 'source', 'updatedAt'])
+  assert.equal(status.configured, true)
+  assert.equal(status.source, 'saved')
+  assert.equal(status.hint.includes(session), false)
+  assert.equal(status.hint.includes(ctoken), false)
+  assert.equal(status.hint.endsWith('77c1'), true)
+  assert.equal(maskYuqueCookie(cookie).includes(session), false)
 })
 
 test('messages do not keep the yuque cookie', () => {

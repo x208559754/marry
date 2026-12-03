@@ -1556,10 +1556,10 @@ button.lt-reset-btn {
 .music-card { margin-top: 48rpx; padding-top: 24rpx; border-top: 1rpx dashed #E5D5BA; }
 .mf-tip { display: block; font-size: 24rpx; color: #8A7A6C; margin: 0 0 20rpx; line-height: 1.5; }
 
-/* 小程序总后台：模式切换条 & 注册用户 / 单场权益 / 套餐限制 */
+/* 小程序总后台：模式切换条 & 注册用户 / 单场权益 / 套餐限制 / 语雀 */
 .super-mode-bar {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 10rpx;
   margin-top: 20rpx;
   padding: 6rpx;
@@ -1568,10 +1568,10 @@ button.lt-reset-btn {
 }
 .sm-item {
   text-align: center;
-  font-size: 23rpx;
+  font-size: 22rpx;
   font-weight: 600;
   color: #7A5C38;
-  padding: 14rpx 4rpx;
+  padding: 14rpx 2rpx;
   border-radius: 12rpx;
 }
 .sm-item.is-on {
@@ -1691,6 +1691,22 @@ button.lt-reset-btn {
 .sp-field { margin-bottom: 18rpx; }
 .sp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16rpx; }
 .sp-label { display: block; font-size: 23rpx; color: #5C4F4A; font-weight: 600; margin-bottom: 8rpx; }
+.sp-cookie-status { margin: 8rpx 0 20rpx; padding: 16rpx 18rpx; background: #FDFBF7; border: 1rpx solid #E5D5BA; border-radius: 14rpx; }
+.sp-cookie-state { display: inline-block; font-size: 22rpx; font-weight: 700; color: #8C7B75; padding: 2rpx 12rpx; border-radius: 999rpx; background: rgba(140, 123, 117, 0.12); }
+.sp-cookie-state.is-on { color: #8B1E1E; background: rgba(139, 30, 30, 0.1); }
+.sp-cookie-src, .sp-cookie-hint { display: block; margin-top: 10rpx; font-size: 22rpx; color: #5C4F4A; line-height: 1.5; word-break: break-all; }
+.sp-cookie-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 200rpx;
+  padding: 16rpx 20rpx;
+  background: #FDFBF7;
+  border: 1rpx solid #E5D5BA;
+  border-radius: 14rpx;
+  font-size: 24rpx;
+  color: #2D2522;
+  line-height: 1.5;
+}
 .sp-input {
   height: 76rpx;
   line-height: 76rpx;

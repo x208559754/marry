@@ -9,6 +9,11 @@ import {
   collectPublicVideoUrls,
   ctokenFromCookie,
   extractPublicVideoUrlFromText,
+  normalizeYuqueCookie,
+  pickYuqueCookie,
+  YUQUE_COOKIE_KEY,
+  yuqueCookieStatus,
+  type YuqueCookieStatus,
   formatDateInShanghai,
   parseMultipart,
   pickDraftVersion,
@@ -61,16 +66,43 @@ export class YuqueTimeoutError extends Error {
   }
 }
 
-export function getYuqueConfig(env: YuqueEnv): YuqueConfig | { error: string } {
-  const cookie = String(env.YUQUE_COOKIE || '').trim()
-  if (!cookie) return { error: '服务端未配置语雀存储（需要环境变量 YUQUE_COOKIE）' }
-  const ctoken = ctokenFromCookie(cookie)
-  if (!ctoken) return { error: 'YUQUE_COOKIE 里缺少 yuque_ctoken' }
-  if (!/_yuque_session=/.test(cookie)) return { error: 'YUQUE_COOKIE 里缺少 _yuque_session' }
+type ConfigDb = { prepare: (sql: string) => any }
+
+async function readSavedYuqueCookie(db: ConfigDb): Promise<{ value: string; updatedAt: string | null }> {
+  try {
+    const row = (await db.prepare('SELECT value, updated_at FROM config WHERE key = ?').bind(YUQUE_COOKIE_KEY).first()) as { value?: string; updated_at?: string } | null
+    return { value: row?.value || '', updatedAt: row?.updated_at || null }
+  } catch {
+    return { value: '', updatedAt: null }
+  }
+}
+
+/** 每次上传都读数据库。小程序保存的 Cookie 优先于环境变量，保存后下一次请求即生效，不必重启。 */
+export async function getYuqueConfig(db: ConfigDb, env: YuqueEnv): Promise<YuqueConfig | { error: string }> {
+  const saved = await readSavedYuqueCookie(db)
+  const picked = pickYuqueCookie(saved.value, env.YUQUE_COOKIE)
+  if (!picked.cookie) return { error: '还没有语雀 Cookie。请平台总管理员在小程序里保存，或先配置环境变量 YUQUE_COOKIE' }
+  const normalized = normalizeYuqueCookie(picked.cookie)
+  if ('error' in normalized) return { error: normalized.error }
+  const ctoken = ctokenFromCookie(normalized.cookie)
   const docId = String(env.YUQUE_DOC_ID || '').trim() || DEFAULT_YUQUE_DOC_ID
   const bookId = String(env.YUQUE_BOOK_ID || '').trim() || DEFAULT_YUQUE_BOOK_ID
   if (!/^\d+$/.test(docId) || !/^\d+$/.test(bookId)) return { error: '语雀文档编号无效' }
-  return { cookie, ctoken, docId, bookId }
+  return { cookie: normalized.cookie, ctoken, docId, bookId }
+}
+
+export async function getYuqueCookieStatus(db: ConfigDb, env: YuqueEnv): Promise<YuqueCookieStatus> {
+  const saved = await readSavedYuqueCookie(db)
+  return yuqueCookieStatus(saved.value, env.YUQUE_COOKIE, saved.updatedAt)
+}
+
+export async function setYuqueCookie(db: ConfigDb, raw: string): Promise<{ ok: true; status: YuqueCookieStatus } | { ok: false; error: string }> {
+  const normalized = normalizeYuqueCookie(raw)
+  if ('error' in normalized) return { ok: false, error: normalized.error }
+  const updatedAt = new Date().toISOString()
+  const sql = 'INSERT INTO config (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at'
+  await db.prepare(sql).bind(YUQUE_COOKIE_KEY, normalized.cookie, updatedAt).run()
+  return { ok: true, status: yuqueCookieStatus(normalized.cookie, '', updatedAt) }
 }
 
 function yuqueHeaders(cfg: YuqueConfig, extra?: Record<string, string>, referer?: string): Record<string, string> {

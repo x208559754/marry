@@ -445,7 +445,7 @@ app.post('/api/videos/token', requireAdmin, async (c) => {
   const wp = await getWeddingPlan(c.env.DB, wid)
   if (wp.status === 'disabled') return c.json({ error: '该婚礼已被平台停用' }, 403)
   if (!wp.canUploadVideo) return limitReached(c, wp, '仅支持上传图片')
-  const yuque = getYuqueConfig(c.env)
+  const yuque = await getYuqueConfig(c.env.DB, c.env)
   if ('error' in yuque) return c.json({ error: yuque.error }, 503)
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
   const isGallery = !(body.gallery === 0 || body.gallery === '0' || body.gallery === false)
@@ -466,7 +466,7 @@ app.post('/api/videos/token', requireAdmin, async (c) => {
 
 app.post('/api/videos/upload', requireAdmin, async (c) => {
   const wid = getWid(c)
-  const yuque = getYuqueConfig(c.env)
+  const yuque = await getYuqueConfig(c.env.DB, c.env)
   if ('error' in yuque) return c.json({ error: yuque.error }, 503)
   const parsed = await readVideoUpload(c.req.raw).catch((err: Error) => ({ error: err.message || '上传内容无法读取' }))
   if ('error' in parsed) return c.json({ error: parsed.error }, 400)
@@ -618,7 +618,7 @@ app.delete('/api/images/:id', requireAdmin, async (c) => {
 
   const qiniuKey = fromQiniuMarker(row.imgbb_id) || fromQiniuMarker(row.url)
   if (isPublicCdnVideoUrl(row.url) || (row.imgbb_id || '').startsWith('yuque:')) {
-    const yuque = getYuqueConfig(c.env)
+    const yuque = await getYuqueConfig(c.env.DB, c.env)
     if (!('error' in yuque) && row.url && isPublicCdnVideoUrl(row.url)) {
       try {
         await removeVideoCard(yuque, row.url)

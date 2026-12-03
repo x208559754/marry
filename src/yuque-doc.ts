@@ -32,15 +32,82 @@ export function formatDateInShanghai(date: Date): string {
   return pick('year') + '-' + pick('month') + '-' + pick('day')
 }
 
+export const YUQUE_COOKIE_KEY = 'yuque_cookie'
+export const YUQUE_COOKIE_MAX_LEN = 8000
+
 export function ctokenFromCookie(cookie: string): string {
   const m = /(?:^|[;\s])yuque_ctoken=([^;]+)/i.exec(cookie || '')
   if (!m) return ''
   const raw = m[1].trim()
-  if (!raw || raw.length > 200) return ''
+  if (!raw || raw.length > 2000) return ''
   try {
     return raw.includes('%') ? decodeURIComponent(raw) : raw
   } catch {
     return raw
+  }
+}
+
+export function sessionFromCookie(cookie: string): string {
+  const m = /(?:^|[;\s])_yuque_session=([^;]+)/i.exec(cookie || '')
+  if (!m) return ''
+  const raw = m[1].trim()
+  if (!raw || raw.length > 4000) return ''
+  try {
+    return raw.includes('%') ? decodeURIComponent(raw) : raw
+  } catch {
+    return raw
+  }
+}
+
+/** 归一化粘贴内容。缺 _yuque_session 或 yuque_ctoken 时返回错误文案，不回显 Cookie。 */
+export function normalizeYuqueCookie(raw: string): { cookie: string } | { error: string } {
+  const cookie = String(raw || '').replace(/[\r\n]+/g, ' ').trim()
+  if (!cookie) return { error: '请粘贴语雀登录 Cookie' }
+  if (cookie.length > YUQUE_COOKIE_MAX_LEN) return { error: 'Cookie 过长' }
+  if (!sessionFromCookie(cookie)) return { error: 'Cookie 里缺少 _yuque_session' }
+  if (!ctokenFromCookie(cookie)) return { error: 'Cookie 里缺少 yuque_ctoken' }
+  return { cookie }
+}
+
+export type YuqueCookieSource = 'saved' | 'env' | 'none'
+
+export function pickYuqueCookie(saved: string | null | undefined, envCookie: string | null | undefined): { cookie: string; source: YuqueCookieSource } {
+  const fromDb = String(saved || '').trim()
+  if (fromDb) return { cookie: fromDb, source: 'saved' }
+  const fromEnv = String(envCookie || '').trim()
+  if (fromEnv) return { cookie: fromEnv, source: 'env' }
+  return { cookie: '', source: 'none' }
+}
+
+function maskSecret(value: string): string {
+  if (!value) return ''
+  if (value.length <= 4) return '****'
+  return '····' + value.slice(-4)
+}
+
+/** 只露出末四位，便于核对粘贴的是哪一份，不能还原整段 Cookie。 */
+export function maskYuqueCookie(cookie: string): string {
+  const session = sessionFromCookie(cookie)
+  const ctoken = ctokenFromCookie(cookie)
+  if (!session && !ctoken) return ''
+  return '_yuque_session=' + maskSecret(session) + '; yuque_ctoken=' + maskSecret(ctoken)
+}
+
+export type YuqueCookieStatus = {
+  configured: boolean
+  source: YuqueCookieSource
+  updatedAt: string | null
+  hint: string
+}
+
+export function yuqueCookieStatus(saved: string | null | undefined, envCookie: string | null | undefined, updatedAt: string | null | undefined): YuqueCookieStatus {
+  const picked = pickYuqueCookie(saved, envCookie)
+  const usable = Boolean(picked.cookie) && !('error' in normalizeYuqueCookie(picked.cookie))
+  return {
+    configured: usable,
+    source: picked.source,
+    updatedAt: picked.source === 'saved' ? (updatedAt || null) : null,
+    hint: usable ? maskYuqueCookie(picked.cookie) : '',
   }
 }
 

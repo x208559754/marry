@@ -626,6 +626,14 @@ function getSuperAdminPlans() {
   return request('GET', '/api/superadmin/plans');
 }
 
+function getYuqueCookie() {
+  return request('GET', '/api/superadmin/yuque-cookie');
+}
+
+function saveYuqueCookie(cookie) {
+  return request('PUT', '/api/superadmin/yuque-cookie', { cookie: cookie || '' });
+}
+
 function saveSuperAdminPlan(code, data) {
   return request('PUT', '/api/superadmin/plans/' + encodeURIComponent(code), data || {});
 }
@@ -772,6 +780,8 @@ module.exports = {
   saveSuperAdminWeddingOverrides: saveSuperAdminWeddingOverrides,
   setSuperAdminWeddingStatus: setSuperAdminWeddingStatus,
   getSuperAdminPlans: getSuperAdminPlans,
+  getYuqueCookie: getYuqueCookie,
+  saveYuqueCookie: saveYuqueCookie,
   saveSuperAdminPlan: saveSuperAdminPlan,
   // 业务（与旧版同名，页面侧改动最小）
   getWeddingConfig: getWeddingConfig,
